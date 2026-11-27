@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const script = fileURLToPath(new URL('./gate.mjs', import.meta.url))
+function fixture(t, options = {}) {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'no-lazy-core-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  return (args, input = '') => {
+    const result = spawnSync(process.execPath, [script, ...args], {
+      cwd, input, encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: path.join(cwd, 'state'), ...options }
+    })
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout)
+  }
+}
+
+test('missing criteria are reported individually and evidence unlocks completion', t => {
+  const run = fixture(t)
+  run(['start', 'check both', 'run unit suite', 'inspect help'])
+  assert.equal(run(['stop'], "I'll continue tomorrow").decision, 'block')
+  const partial = run(['stop'], 'VERIFIED 1: node --test passed all four tests')
+  assert.equal(partial.decision, 'block')
+  assert.match(partial.reason, /2\. inspect help/)
+  assert.equal(run(['stop'], 'VERIFIED 1: node --test passed all four tests\nVERIFIED 2: --help listed both commands').decision, 'allow')
+  assert.equal(run(['status']).outcome, 'complete')
+})
+
+test('repeat cap and iteration cap preserve the reason for stopping', t => {
+  for (const [max, expected] of [['5', 'repeat'], ['2', 'limit']]) {
+    const run = fixture(t, { NO_LAZY_MAX_ITERATIONS: max })
+    run(['start', 'Fix typo'])
+    assert.equal(run(['stop'], 'All done').decision, 'block')
+    assert.equal(run(['stop'], 'Done').decision, 'allow')
+    assert.equal(run(['status']).outcome, expected)
+  }
+})
+
+test('a named user dependency and manual disable end enforcement', t => {
+  const run = fixture(t)
+  run(['start', 'connect staging'])
+  assert.equal(run(['stop'], 'USER_BLOCKED: Please provide the staging credential to verify login').decision, 'allow')
+  assert.equal(run(['status']).outcome, 'user-blocked')
+  run(['start', 'another goal'])
+  assert.equal(run(['off']).active, false)
+  assert.equal(run(['stop']).decision, 'allow')
+})
