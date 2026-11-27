@@ -27,7 +27,7 @@ function inspect(state, reply) {
   const evidence = new Map()
   for (const match of reply.matchAll(/^VERIFIED (\d+):[ \t]*(.+)$/gmi)) {
     const detail = match[2].trim()
-    if (detail.split(/\s+/).length >= 3 && !/\b(?:pending|unverified|todo|not (?:run|verified|tested|done)|still (?:need|missing))\b|^(?:will |to be |no evidence)/i.test(detail))
+    if (detail.split(/\s+/).length >= 3 && !/^<.*>$/.test(detail) && !/\b(?:pending|unverified|todo|not (?:run|verified|tested|done)|still (?:need|missing))\b|^(?:will |to be |no evidence)/i.test(detail))
       evidence.set(Number(match[1]), detail)
   }
   state.criteria.forEach((criterion, i) => {

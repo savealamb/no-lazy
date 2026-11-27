@@ -60,3 +60,5 @@ Claude and the CLI use `.no-lazy/state.json` in the project. Use a separate `NO_
 ## Verification
 
 Run `node --test core/gate.test.mjs` for the gate tests. To exercise the real clients, run `OPENCODE_MODEL=provider/model tests/live.sh` with an available model. It prints a temporary evidence directory and checks the final state of all three runs.
+
+The [live verification record](docs/VERIFICATION.md) includes observed continuations and terminal outcomes. Run `tests/cli.sh` for a local wrapper test without a provider account.

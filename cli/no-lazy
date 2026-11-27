@@ -1,2 +1,2 @@
 #!/usr/bin/env node
-import('../cli/run.mjs').catch(error => { console.error(error.message); process.exitCode = 1 })
+import('./run.mjs').catch(error => { console.error(error.message); process.exitCode = 1 })
