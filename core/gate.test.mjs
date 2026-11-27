@@ -56,3 +56,9 @@ test('a user-only private value takes precedence over a partial verification', t
   run(['stop'], 'VERIFIED 1: 2 + 3 = 5. The release label is pending.\nUSER_BLOCKED: Provide your private release codename so I can label the result.')
   assert.equal(run(['status']).outcome, 'user-blocked')
 })
+
+test('echoing the evidence template leaves the criterion open', t => {
+  const run = fixture(t)
+  run(['start', 'Read source and run tests'])
+  assert.equal(run(['stop'], 'VERIFIED 1: <check and observed result>').decision, 'block')
+})
