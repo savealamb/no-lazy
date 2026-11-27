@@ -62,3 +62,26 @@ test('echoing the evidence template leaves the criterion open', t => {
   run(['start', 'Read source and run tests'])
   assert.equal(run(['stop'], 'VERIFIED 1: <check and observed result>').decision, 'block')
 })
+
+test('a replaced run cannot stop or abort the new task', t => {
+  const run = fixture(t, { NO_LAZY_EXPECT_RUN: 'old' })
+  run(['start', 'Replacement task'])
+  assert.equal(run(['stop'], 'Next steps: implement').decision, 'allow')
+  run(['abort'])
+  assert.equal(run(['status']).attempts, 0)
+  assert.equal(run(['status']).active, true)
+})
+
+test('formatted evidence with zero pending checks is accepted', t => {
+  const run = fixture(t)
+  run(['start', 'Run suite'])
+  run(['stop'], '- **VERIFIED 1:** Ran suite: 10 passed, 0 pending')
+  assert.equal(run(['status']).outcome, 'complete')
+})
+
+test('a formatted user dependency wins over partial evidence', t => {
+  const run = fixture(t)
+  run(['start', 'Calculate and label'])
+  run(['stop'], '**VERIFIED 1:** The sum was 9.\n**USER_BLOCKED 2:** I need your private project codename to label the sum.')
+  assert.equal(run(['status']).outcome, 'user-blocked')
+})
