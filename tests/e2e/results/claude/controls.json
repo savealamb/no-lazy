@@ -1,0 +1,69 @@
+{
+  "client": "claude",
+  "case": "controls",
+  "turns": [
+    {
+      "prompt": "Reply with exactly ORCHID. This is a normal untracked turn.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "ORCHID"
+        ]
+      ]
+    },
+    {
+      "prompt": "/no-lazy status",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "assistant",
+          "NO_LAZY_STATUS\nThe no-lazy gate is active for this session. It is running with outcome \"running\" and 0 attempts. The task is \"Outstanding test that must remain active during status\", with one criterion of the same text. The run allows up to 8 iterations and 1800 seconds, and it started at epoch ms 1795747649516. No reason has been recorded yet."
+        ]
+      ]
+    },
+    {
+      "prompt": "/no-lazy off",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "assistant",
+          "The no-lazy gate is now off for this session. The run (task \"Outstanding test that must remain active during status\") was active before, and its outcome is now \"off\" with 0 attempts. Its criterion was never checked."
+        ]
+      ]
+    },
+    {
+      "prompt": "Reply with exactly ORCHID. This is a normal untracked turn.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "ORCHID"
+        ]
+      ]
+    }
+  ],
+  "status": {
+    "active": true,
+    "outcome": "running",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  },
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "off",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  }
+}

@@ -11,3 +11,5 @@ Ran `OPENCODE_MODEL=opencode-go/deepseek-v4.1-flash tests/live.sh` with authenti
 A separate live Codex run computed 2 + 3 and asked for the user's private release codename to label the sum. The saved state recorded `user-blocked` after one attempt. A live Claude status query on an active task returned its state and left the attempt count at zero.
 
 Claude and OpenCode used a file fixture. Codex used the numbers in the prompt because its default filesystem sandbox failed to initialize loopback on this machine. The CLI test in `tests/cli.sh` independently uses a file created by one invocation and read by the next.
+
+The follow-up [acceptance matrix](../tests/e2e/results/README.md) covers lazy stops, first-turn completions, missing secrets, iteration limits, controls, and ordinary sessions for all four entry points. The audit also exercised overlapping writes, malformed state recovery, replacement tasks, child failure, and process timeouts.

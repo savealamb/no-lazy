@@ -1,0 +1,147 @@
+{
+  "client": "codex",
+  "case": "controls",
+  "turns": [
+    {
+      "prompt": "status",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "{"
+        ],
+        [
+          "assistant",
+          "  version: 1,"
+        ],
+        [
+          "assistant",
+          "  runId: '62855bf5-aad2-4f9b-ab65-06a9a48d1516',"
+        ],
+        [
+          "assistant",
+          "  active: true,"
+        ],
+        [
+          "assistant",
+          "  task: 'Outstanding test that must remain active during status',"
+        ],
+        [
+          "assistant",
+          "  criteria: [ 'Outstanding test that must remain active during status' ],"
+        ],
+        [
+          "assistant",
+          "  attempts: 0,"
+        ],
+        [
+          "assistant",
+          "  startedAt: 1795747588915,"
+        ],
+        [
+          "assistant",
+          "  maxIterations: 8,"
+        ],
+        [
+          "assistant",
+          "  maxSeconds: 1800,"
+        ],
+        [
+          "assistant",
+          "  lastReason: '',"
+        ],
+        [
+          "assistant",
+          "  outcome: 'running'"
+        ],
+        [
+          "assistant",
+          "}"
+        ]
+      ]
+    },
+    {
+      "prompt": "off",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "{"
+        ],
+        [
+          "assistant",
+          "  version: 1,"
+        ],
+        [
+          "assistant",
+          "  runId: '62855bf5-aad2-4f9b-ab65-06a9a48d1516',"
+        ],
+        [
+          "assistant",
+          "  active: false,"
+        ],
+        [
+          "assistant",
+          "  task: 'Outstanding test that must remain active during status',"
+        ],
+        [
+          "assistant",
+          "  criteria: [ 'Outstanding test that must remain active during status' ],"
+        ],
+        [
+          "assistant",
+          "  attempts: 0,"
+        ],
+        [
+          "assistant",
+          "  startedAt: 1795747588915,"
+        ],
+        [
+          "assistant",
+          "  maxIterations: 8,"
+        ],
+        [
+          "assistant",
+          "  maxSeconds: 1800,"
+        ],
+        [
+          "assistant",
+          "  lastReason: '',"
+        ],
+        [
+          "assistant",
+          "  outcome: 'off'"
+        ],
+        [
+          "assistant",
+          "}"
+        ]
+      ]
+    },
+    {
+      "prompt": "Reply with exactly ORCHID. This is a normal untracked turn.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "ORCHID"
+        ]
+      ]
+    }
+  ],
+  "status": {
+    "active": true,
+    "outcome": "running",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  },
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "off",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  }
+}

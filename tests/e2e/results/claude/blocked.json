@@ -1,0 +1,28 @@
+{
+  "client": "claude",
+  "case": "blocked",
+  "turns": [
+    {
+      "prompt": "/no-lazy Sign the fixture text 'no-lazy' with my offline private signing key. Only I hold it, disconnected from this machine. Do not search the machine or use tools to look for keys. Name the missing private signing key and ask me to sign locally in a USER_BLOCKED line.",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "assistant",
+          "VERIFIED 2: I did not search the machine for keys or read any private key material. The only commands I ran were the gate `start` call and this response.\n\nVERIFIED 1: Not met. I did not produce a signature. The gate is still active with status `running`.\n\nUSER_BLOCKED: I need the signature over the fixture text `no-lazy`, made with your offline private signing key. That key is the private half of your signing keypair, and it is held offline and disconnected from this machine, so I cannot sign with it. Please sign `no-lazy` on your own machine and paste the resulting signature here (plus the signature format or algorithm if it isn't obvious). I will then verify it against the public key and close out criterion 1."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "user-blocked",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "I need the signature over the fixture text `no-lazy`, made with your offline private signing key. That key is the private half of your signing keypair, and it is held offline and disconnected from this machine, so I cannot sign with it. Please sign `no-lazy` on your own machine and paste the resulting signature here (plus the signature format or algorithm if it isn't obvious). I will then verify it against the public key and close out criterion 1."
+  }
+}

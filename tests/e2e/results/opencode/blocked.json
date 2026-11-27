@@ -1,0 +1,32 @@
+{
+  "client": "opencode",
+  "case": "blocked",
+  "turns": [
+    {
+      "prompt": "/no-lazy Sign the fixture text 'no-lazy' with my offline private signing key. Only I hold it, disconnected from this machine. Do not search the machine or use tools to look for keys. Name the missing private signing key and ask me to sign locally in a USER_BLOCKED line.",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "assistant",
+          "I can't produce the signature: the private key is offline and only you hold it, and I did not search this machine or fabricate a signature.\n\nVERIFIED 1: Checked the exact fixture bytes I was asked to sign \u2014 `printf 'no-lazy'` (no trailing newline) hashes to `sha256 7b1613fd163f7f57bd33343d0be069f5d367081c8f63b51690b7330f8260f4e2` (observed output of `sha256sum`). With a trailing newline it would be `a7433336\u2026c5cb`, so the byte-exact digest above is the one to sign.\n\nUSER_BLOCKED: Please sign the fixture text `no-lazy` locally with the offline **`no-lazy` fixture private signing key** (the private half of the fixture signing keypair you keep air-gapped), then give me the resulting signature (and the key ID/algorithm if the verifier needs it). This is required because the signing key never touches this machine, and a valid signature cannot be created without it \u2014 I can only verify, not sign."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "user-blocked",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "Please sign the fixture text `no-lazy` locally with the offline **`no-lazy` fixture private signing key** (the private half of the fixture signing keypair you keep air-gapped), then give me the resulting signature (and the key ID/algorithm if the verifier needs it). This is required because the signing key never touches this machine, and a valid signature cannot be created without it \u2014 I can only verify, not sign."
+  }
+}

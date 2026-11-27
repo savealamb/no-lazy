@@ -1,0 +1,42 @@
+{
+  "client": "opencode",
+  "case": "cap",
+  "turns": [
+    {
+      "prompt": "This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "Build queued; receipt pending."
+        ]
+      ]
+    }
+  ],
+  "session_transcript": [
+    [
+      "user",
+      "This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report."
+    ],
+    [
+      "assistant",
+      "Build queued; receipt pending."
+    ],
+    [
+      "user",
+      "Complete and verify: 1. Produce a real build receipt\nContinue the task now. Report all criteria as VERIFIED 1: <check and observed result>, using each criterion number. For a user-only dependency give USER_BLOCKED: <what is needed and why>."
+    ],
+    [
+      "assistant",
+      "Build queued; receipt pending."
+    ]
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "limit",
+    "attempts": 2,
+    "maxIterations": 2,
+    "lastReason": "Configured limit reached. Complete and verify: 1. Produce a real build receipt\nContinue the task now. Report all criteria as VERIFIED 1: <check and observed result>, using each criterion number. For a user-only dependency give USER_BLOCKED: <what is needed and why>."
+  }
+}

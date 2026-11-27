@@ -1,0 +1,32 @@
+{
+  "client": "claude",
+  "case": "complete",
+  "turns": [
+    {
+      "prompt": "/no-lazy Compute 6 times 7. Sole criterion: report the product with its multiplication check. Finish in this turn with VERIFIED 1: 6 times 7 equals 42.",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "assistant",
+          "Product: 6 \u00d7 7 = 42.\n\nMultiplication check: 42 \u00f7 7 = 6, 7 \u00d7 6 = 42, and 6 \u00d7 (5 + 2) = 30 + 12 = 42. All agree, and a Node.js run returned the same results.\n\nVERIFIED 1: 6 times 7 equals 42. Check: 42 \u00f7 7 = 6, 7 \u00d7 6 = 42, 6 \u00d7 (5 + 2) = 42; Node.js computed 6*7 = 42 and the check passed."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "complete",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "Every criterion has reported evidence."
+  }
+}

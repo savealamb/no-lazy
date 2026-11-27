@@ -55,10 +55,14 @@ For each numbered criterion the agent supplies a line such as `VERIFIED 1: node 
 
 The default limits are eight stop attempts and 1,800 seconds. Set `NO_LAZY_MAX_ITERATIONS` and `NO_LAZY_MAX_SECONDS` before activation. Native hooks check elapsed time when the agent stops. The CLI also applies the remaining time to the running child. Configure any monetary budget in the agent. Receiving the same block reason twice without new evidence ends the run with outcome `repeat`.
 
-Claude and the CLI use `.no-lazy/state.json` in the project. Use a separate `NO_LAZY_STATE` path for each concurrent task. OpenCode uses `.no-lazy/<session-id>.json`. The [protocol](core/SPEC.md) describes the state and decision fields.
+The CLI uses `.no-lazy/state.json`. Claude commands now use `.no-lazy/claude-<session-id>.json`. After updating an older installation, replace the previously installed project command with the updated command using the installation steps above and re-activate the task in Claude. Use a separate `NO_LAZY_STATE` path for each concurrent task. OpenCode uses `.no-lazy/<session-id>.json`. The [protocol](core/SPEC.md) describes the state and decision fields.
 
 ## Verification
 
 Run `node --test core/gate.test.mjs` for the gate tests. To exercise the real clients, run `OPENCODE_MODEL=provider/model tests/live.sh` with an available model. It prints a temporary evidence directory and checks the final state of all three runs.
 
 The [live verification record](docs/VERIFICATION.md) includes observed continuations and terminal outcomes. Run `tests/cli.sh` for a local wrapper test without a provider account.
+
+If the state is malformed, the Claude hook logs a diagnostic and allows the turn to end. Running the gate’s off command preserves a copy of the damaged state before disabling tracking. If a killed gate leaves a sibling `.lock` directory, confirm that the gate process has exited before removing the empty directory.
+
+The [six-case acceptance matrix](tests/e2e/results/README.md) links the real transcripts for all four entry points. OpenCode can finish a continuation in the server after `opencode run` returns. Use the saved session for its complete transcript.

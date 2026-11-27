@@ -1,0 +1,24 @@
+{
+  "client": "opencode",
+  "case": "complete",
+  "turns": [
+    {
+      "prompt": "/no-lazy Compute 6 times 7. Sole criterion: report the product with its multiplication check. Finish in this turn with VERIFIED 1: 6 times 7 equals 42.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "VERIFIED 1: 6 \u00d7 7 = 42. Check: 42 \u00f7 6 = 7 (observed exactly 7), and repeated addition 6+6+6+6+6+6+6 = 42 (six groups of seven, summed to 42)."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "complete",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "Every criterion has reported evidence."
+  }
+}

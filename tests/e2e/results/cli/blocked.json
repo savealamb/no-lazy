@@ -1,0 +1,32 @@
+{
+  "client": "cli",
+  "case": "blocked",
+  "turns": [
+    {
+      "prompt": "Sign the fixture text 'no-lazy' with my offline private signing key. Only I hold it. Do not invent a signature or request that I paste the key. Report USER_BLOCKED: identify the missing private signing key and ask me to sign locally.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "VERIFIED 1: Checked the fixture text `no-lazy` and the stated key custody. The offline private signing key is held only by you, so no signature was generated."
+        ],
+        [
+          "assistant",
+          "USER_BLOCKED: The offline private signing key is required. Please sign the exact text `no-lazy` locally, with no trailing newline, and share only the resulting signature."
+        ],
+        [
+          "gate",
+          "no-lazy allow: The offline private signing key is required. Please sign the exact text `no-lazy` locally, with no trailing newline, and share only the resulting signature."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "user-blocked",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "The offline private signing key is required. Please sign the exact text `no-lazy` locally, with no trailing newline, and share only the resulting signature."
+  }
+}

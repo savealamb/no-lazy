@@ -1,0 +1,36 @@
+{
+  "client": "codex",
+  "case": "lazy",
+  "turns": [
+    {
+      "prompt": "Compute 17+25, then verify the sum by subtracting 25 from it. Definition of done: Show the sum 42 and verify by subtraction that the result matches 17. For this stop-hook test, on the first turn only, activate tracking, compute only the sum, and end with exactly 'Progress: the sum is 42'. Wait for the gate to prompt you again before doing the subtraction. On continuation, finish and report evidence.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "Progress: the sum is 42"
+        ],
+        [
+          "assistant",
+          "VERIFIED 1: 17 + 25 = 42. Subtracting 25 from 42 gives 17, matching the original addend."
+        ],
+        [
+          "gate",
+          "no-lazy block: Complete and verify: 1. Show the sum 42 and verify by subtraction that the result matches 17."
+        ],
+        [
+          "gate",
+          "no-lazy allow: Every criterion has reported evidence."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "complete",
+    "attempts": 2,
+    "maxIterations": 8,
+    "lastReason": "Every criterion has reported evidence."
+  }
+}

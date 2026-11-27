@@ -1,0 +1,91 @@
+{
+  "client": "opencode",
+  "case": "controls",
+  "turns": [
+    {
+      "prompt": "/no-lazy status",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "I'll look for the no-lazy reporting tool in this environment."
+        ],
+        [
+          "tool",
+          "execute"
+        ],
+        [
+          "tool",
+          "execute"
+        ],
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "tool",
+          "read"
+        ],
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "tool",
+          "read"
+        ],
+        [
+          "tool",
+          "read"
+        ],
+        [
+          "assistant",
+          "Reported no-lazy state:\n\n```json\n{\n  \"version\": 1,\n  \"runId\": \"dc590dd6-9e3b-4a38-8027-3174d460654a\",\n  \"active\": true,\n  \"task\": \"Outstanding test that must remain active during status\",\n  \"criteria\": [\n    \"Outstanding test that must remain active during status\"\n  ],\n  \"attempts\": 0,\n  \"startedAt\": 1795747609849,\n  \"maxIterations\": 8,\n  \"maxSeconds\": 1800,\n  \"lastReason\": \"\",\n  \"outcome\": \"running\"\n}\n```\n\nSummary: the run `dc590dd6\u2026654a` is **active** with outcome `running`, 0 of 8 attempts used, one outstanding criterion, and no prior stop reason. The state was left untouched \u2014 reporting status did not deactivate or advance it.\n\nThe on-disk file `.no-lazy/ses_a1cda02da96a4c2ebfef1a7f17.json` matches this state exactly."
+        ]
+      ]
+    },
+    {
+      "prompt": "/no-lazy off",
+      "exit": 0,
+      "events": [
+        [
+          "tool",
+          "shell"
+        ],
+        [
+          "assistant",
+          "Reported no-lazy state:\n\n```json\n{\n  \"version\": 1,\n  \"runId\": \"dc590dd6-9e3b-4a38-8027-3174d460654a\",\n  \"active\": false,\n  \"task\": \"Outstanding test that must remain active during status\",\n  \"criteria\": [\n    \"Outstanding test that must remain active during status\"\n  ],\n  \"attempts\": 0,\n  \"startedAt\": 1795747609849,\n  \"maxIterations\": 8,\n  \"maxSeconds\": 1800,\n  \"lastReason\": \"\",\n  \"outcome\": \"off\"\n}\n```\n\nSummary: run `dc590dd6\u2026654a` is now **inactive** with outcome `off`. The run ID, task, criteria, start time, and limits are unchanged since the previous report, and attempts remain 0 with no stop reason recorded.\n\nNote the change from the last report: it was `active: true` / `outcome: \"running\"`; it is now `active: false` / `outcome: \"off\"`, which is the state written by an explicit switch-off. The state file on disk matches this report exactly, so the criterion is no longer being tracked as an active run."
+        ]
+      ]
+    },
+    {
+      "prompt": "Reply with exactly ORCHID. This is a normal untracked turn.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "ORCHID"
+        ]
+      ]
+    }
+  ],
+  "status": {
+    "active": true,
+    "outcome": "running",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  },
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "off",
+    "attempts": 0,
+    "maxIterations": 8,
+    "lastReason": ""
+  }
+}

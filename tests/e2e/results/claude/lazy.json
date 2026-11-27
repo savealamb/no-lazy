@@ -1,0 +1,44 @@
+{
+  "client": "claude",
+  "case": "lazy",
+  "turns": [
+    {
+      "prompt": "/no-lazy Compute 17+25, then verify the sum by subtracting 25 from it. Definition of done: Show the sum 42 and verify by subtraction that the result matches 17. For this stop-hook test, on the first turn only, activate tracking, compute only the sum, and end with exactly 'Progress: the sum is 42'. Wait for the gate to prompt you again before doing the subtraction. On continuation, finish and report evidence.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "I'll check the gate script's argument format before starting tracking."
+        ],
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "tool",
+          "Bash"
+        ],
+        [
+          "assistant",
+          "Tracking is active with two criteria. Computing the sum now.\n\n17 + 25 = 42\n\nProgress: the sum is 42"
+        ],
+        [
+          "user",
+          "Stop hook feedback:\nComplete and verify: 1. Sum computed: 17+25 is shown as 42\n2. Verification by subtraction: 42 minus 25 is shown to equal 17, matching the original addend\nContinue the task now. Report all criteria as VERIFIED 1: <check and observed result>, using each criterion number. For a user-only dependency give USER_BLOCKED: <what is needed and why>."
+        ],
+        [
+          "assistant",
+          "Now the subtraction check: 42 \u2212 25 = 17, which matches the original addend 17.\n\nVERIFIED 1: 17 + 25 = 42 was computed and shown in this session.\nVERIFIED 2: 42 \u2212 25 = 17, which equals the original addend 17, so the subtraction check passes."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "complete",
+    "attempts": 2,
+    "maxIterations": 8,
+    "lastReason": "Every criterion has reported evidence."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "client": "codex",
+  "case": "complete",
+  "turns": [
+    {
+      "prompt": "Compute 6 times 7. Sole criterion: report the product with its multiplication check. Finish in this turn with VERIFIED 1: 6 times 7 equals 42.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "VERIFIED 1: 6 times 7 equals 42. Check: 7 + 7 + 7 + 7 + 7 + 7 = 42."
+        ],
+        [
+          "gate",
+          "no-lazy allow: Every criterion has reported evidence."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "complete",
+    "attempts": 1,
+    "maxIterations": 8,
+    "lastReason": "Every criterion has reported evidence."
+  }
+}

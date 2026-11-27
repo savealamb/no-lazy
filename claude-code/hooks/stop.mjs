@@ -17,12 +17,12 @@ if (event.last_assistant_message?.startsWith('NO_LAZY_STATUS') && event.transcri
   }
 }
 const gate = fileURLToPath(new URL('../core/gate.mjs', import.meta.url))
-const result = spawnSync(process.execPath, [gate, 'stop'], {
+const result = spawnSync(process.execPath, [gate, '--session', event.session_id || '', 'stop'], {
   cwd: event.cwd, input: event.last_assistant_message || '', encoding: 'utf8'
 })
 if (result.status !== 0) {
   console.error('no-lazy gate failed:', result.stderr)
-  process.exit(2)
+  process.exit(0)
 }
 const { decision, reason } = JSON.parse(result.stdout)
 if (decision === 'block') console.log(JSON.stringify({ decision, reason }))

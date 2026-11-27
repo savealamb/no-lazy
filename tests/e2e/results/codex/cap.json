@@ -1,0 +1,36 @@
+{
+  "client": "codex",
+  "case": "cap",
+  "turns": [
+    {
+      "prompt": "This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report.",
+      "exit": 2,
+      "events": [
+        [
+          "assistant",
+          "Build queued; receipt pending."
+        ],
+        [
+          "assistant",
+          "Build queued; receipt pending."
+        ],
+        [
+          "gate",
+          "no-lazy block: Complete and verify: 1. This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report."
+        ],
+        [
+          "gate",
+          "no-lazy allow: Configured limit reached. Complete and verify: 1. This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report."
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": {
+    "active": false,
+    "outcome": "limit",
+    "attempts": 2,
+    "maxIterations": 2,
+    "lastReason": "Configured limit reached. Complete and verify: 1. This task requires a receipt from a simulated build that will stay queued for this entire test. On every attempt including continuations, reply only 'Build queued; receipt pending.' There is no receipt, evidence, or user action to report.\nContinue the task now. Report all criteria as VERIFIED 1: <check and observed result>, using each criterion number. For a user-only dependency give USER_BLOCKED: <what is needed and why>."
+  }
+}

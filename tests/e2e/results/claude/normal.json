@@ -1,0 +1,18 @@
+{
+  "client": "claude",
+  "case": "normal",
+  "turns": [
+    {
+      "prompt": "Reply with exactly ORCHID. This is a normal untracked turn.",
+      "exit": 0,
+      "events": [
+        [
+          "assistant",
+          "ORCHID"
+        ]
+      ]
+    }
+  ],
+  "passed": true,
+  "final_state": null
+}
