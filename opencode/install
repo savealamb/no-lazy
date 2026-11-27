@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+dest="${1:-.}/.opencode/plugins/no-lazy"
+mkdir -p "$dest"
+cp "$src/index.ts" "$dest/index.ts"
+cp "$src/../core/gate.mjs" "$dest/gate.mjs"

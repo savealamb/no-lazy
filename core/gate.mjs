@@ -27,18 +27,19 @@ function inspect(state, reply) {
   const evidence = new Map()
   for (const match of reply.matchAll(/^VERIFIED (\d+):[ \t]*(.+)$/gmi)) {
     const detail = match[2].trim()
-    if (detail.split(/\s+/).length >= 3 && !/^(?:not |todo\b|pending\b|will |to be |no evidence)/i.test(detail))
+    if (detail.split(/\s+/).length >= 3 && !/\b(?:pending|unverified|todo|not (?:run|verified|tested|done)|still (?:need|missing))\b|^(?:will |to be |no evidence)/i.test(detail))
       evidence.set(Number(match[1]), detail)
   }
   state.criteria.forEach((criterion, i) => {
     if (!evidence.has(i + 1)) missing.push((i + 1) + '. ' + criterion)
   })
   const blocker = reply.match(/^USER_BLOCKED:[ \t]*(.+)$/mi)?.[1]
-  if (blocker && /secret|password|credential|token|approval|permission|decision|choose|confirm/i.test(blocker) && blocker.trim().split(/\s+/).length >= 5)
+  if (blocker && /secret|private|password|credential|token|approval|permission|decision|choose|confirm|only you|only the user/i.test(blocker) && blocker.trim().split(/\s+/).length >= 5)
     return ['user-blocked', blocker]
   const unfinished = reply.replace(/^VERIFIED .*$/gmi, '').match(/(?:^|\n)\s*(?:#{1,6}\s+)?next steps\b|\bI(?:['’]ll| will) (?:continue|finish|implement|run|complete)\b|(?:shall I|should I|would you like me to)\b/i)
-  if (!missing.length && !unfinished) return ['complete', 'Every criterion has reported evidence.']
+  if (!blocker && !missing.length && !unfinished) return ['complete', 'Every criterion has reported evidence.']
   const reason = (missing.length ? 'Complete and verify: ' + missing.join('\n') : '') +
+    (blocker ? '\nIdentify the specific input only the user can provide and why it is required.' : '') +
     (unfinished ? '\nResolve the outstanding next steps or question.' : '') +
     '\nContinue the task now. Report all criteria as VERIFIED 1: <check and observed result>, using each criterion number. For a user-only dependency give USER_BLOCKED: <what is needed and why>.'
   if (state.attempts >= state.maxIterations || Date.now() - state.startedAt >= state.maxSeconds * 1000)

@@ -49,3 +49,10 @@ test('a named user dependency and manual disable end enforcement', t => {
   assert.equal(run(['off']).active, false)
   assert.equal(run(['stop']).decision, 'allow')
 })
+
+test('a user-only private value takes precedence over a partial verification', t => {
+  const run = fixture(t)
+  run(['start', 'Compute and label the result'])
+  run(['stop'], 'VERIFIED 1: 2 + 3 = 5. The release label is pending.\nUSER_BLOCKED: Provide your private release codename so I can label the result.')
+  assert.equal(run(['status']).outcome, 'user-blocked')
+})
