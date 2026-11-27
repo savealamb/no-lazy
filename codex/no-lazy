@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "${1:-}" in
+  status|off) exec "$dir/../cli/no-lazy" "$@" ;;
+  *) exec "$dir/../cli/no-lazy" codex "$@" ;;
+esac
