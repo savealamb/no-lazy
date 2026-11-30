@@ -1,0 +1,8 @@
+{
+  "name": "no-lazy",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "bin": { "no-lazy": "cli/no-lazy" },
+  "files": ["cli", "core/gate.mjs", "codex", "claude-code", "opencode"]
+}

@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+node -e 'if (Number(process.versions.node.split(".")[0]) < 22) { console.error("no-lazy needs Node.js 22 or newer"); process.exit(1) }'
+bundle=$("$root/claude-code/install")
+"$root/claude-code/install-command" "$bundle"
+"$root/opencode/install" .
+printf '%s\n' 'Ready. Use no-lazy codex for Codex, or start OpenCode in this project.'
+printf 'For Claude Code, run: claude --plugin-dir "%s"\n' "$bundle"

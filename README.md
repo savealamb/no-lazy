@@ -2,7 +2,19 @@
 
 Keep a coding agent working when its final reply is a progress update. The stop gate sends back the missing acceptance criteria, records the outcome, and ends the loop when the agent reports evidence for each criterion or needs something only the user can supply.
 
-Use Node.js 22 or newer and an installed, authenticated agent. Run the following from this checkout to capture its location.
+## Quick setup
+
+From the project where you want the slash command, run this on macOS or Linux with Node.js 22+, npm, and Git access to this private repository:
+
+```sh
+npm install --global git+https://github.com/savealamb/no-lazy.git && no-lazy setup
+```
+
+Use a writable npm global prefix on your PATH. If you use GitHub CLI for HTTPS access, sign in and run `gh auth setup-git` once. Setup installs the OpenCode plugin and Claude slash command in the current project and prints the Claude plugin launch command. Codex and the generic runner use the global `no-lazy` executable. Run `no-lazy setup` in each additional project. Your chosen agent must already be installed and authenticated.
+
+## Manual installation from a checkout
+
+Run the following from this checkout to capture its location.
 
 ```sh
 repo=$PWD

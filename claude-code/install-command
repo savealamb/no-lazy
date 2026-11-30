@@ -8,4 +8,9 @@ fs.mkdirSync(directory, { recursive: true })
 const pluginRoot = path.resolve(bundle)
 const shellPath = "'" + path.join(pluginRoot, 'core/gate.mjs').replaceAll("'", "'\\''") + "'"
 const command = fs.readFileSync(path.join(pluginRoot, 'commands/no-lazy.md'), 'utf8')
-fs.writeFileSync(path.join(directory, 'no-lazy.md'), command.replace('"${CLAUDE_PLUGIN_ROOT}/core/gate.mjs"', () => shellPath), { flag: 'wx' })
+const output = path.join(directory, 'no-lazy.md')
+const content = command.replace('"${CLAUDE_PLUGIN_ROOT}/core/gate.mjs"', () => shellPath)
+try { fs.writeFileSync(output, content, { flag: 'wx' }) }
+catch (error) {
+  if (error.code !== 'EEXIST' || fs.readFileSync(output, 'utf8') !== content) throw error
+}
