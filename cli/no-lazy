@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-if (process.argv[2] === 'setup') {
-  const path = require('node:path')
-  const { spawnSync } = require('node:child_process')
-  const result = spawnSync(path.join(__dirname, 'setup'), [], { stdio: 'inherit' })
-  if (result.error) console.error(result.error.message)
-  process.exitCode = result.status ?? 1
+const command = process.argv[2]
+const fail = error => { console.error(error.message); process.exitCode = 1 }
+if (['install', 'uninstall', 'doctor', 'setup'].includes(command)) {
+  import('./install.mjs').then(module => module.main(command, process.argv.slice(3))).catch(fail)
 } else {
-  import('./run.mjs').catch(error => { console.error(error.message); process.exitCode = 1 })
+  const adapter = ['t3', 't3-hook'].includes(command) ? '../t3/adapter.mjs' : './run.mjs'
+  import(adapter).catch(fail)
 }

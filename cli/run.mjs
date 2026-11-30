@@ -44,7 +44,7 @@ if (['off', 'status', 'start'].includes(mode)) {
   console.log(gate(process.argv.slice(2)))
 } else {
   if (!task || !['run', 'codex'].includes(mode))
-    throw Error('Usage: no-lazy codex TASK [CRITERION ...] | run TASK [CRITERION ...] -- COMMAND [ARG ...] | start TASK [CRITERION ...] | off | status')
+    throw Error('Usage: no-lazy install | uninstall | doctor | codex TASK [CRITERION ...] | run TASK [CRITERION ...] -- COMMAND [ARG ...] | start TASK [CRITERION ...] | off | status')
   const split = args.indexOf('--')
   if (mode === 'run' && (split < 0 || !args[split + 1])) throw Error('Provide -- COMMAND for run')
   const criteria = split < 0 ? args : args.slice(0, split)
@@ -63,7 +63,7 @@ if (['off', 'status', 'start'].includes(mode)) {
       const cmd = mode === 'codex' ? ['codex', 'exec', '--skip-git-repo-check', '-o', output, ...args.slice(split < 0 ? args.length : split + 1), '-'] : args.slice(split + 1)
       const result = remaining <= 0 ? { error: { code: 'ETIMEDOUT' } } : await runAgent(cmd, prompt, remaining)
       if (result.error?.code === 'ETIMEDOUT') {
-        console.error(gate(['stop'], '', state.runId).reason)
+        console.error(gate(['timeout'], '', state.runId).reason)
         process.exitCode = 2
         break
       }
