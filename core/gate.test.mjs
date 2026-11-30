@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,13 +10,15 @@ const script = fileURLToPath(new URL('./gate.mjs', import.meta.url))
 function fixture(t, options = {}) {
   const cwd = mkdtempSync(path.join(tmpdir(), 'no-lazy-core-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  return (args, input = '') => {
+  const file = path.join(cwd, 'state')
+  const run = (args, input = '') => {
     const result = spawnSync(process.execPath, [script, ...args], {
-      cwd, input, encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: path.join(cwd, 'state'), ...options }
+      cwd, input, encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: file, ...options }
     })
     assert.equal(result.status, 0, result.stderr)
     return JSON.parse(result.stdout)
   }
+  return Object.assign(run, { file })
 }
 
 test('missing criteria are reported individually and evidence unlocks completion', t => {
@@ -84,4 +86,88 @@ test('a formatted user dependency wins over partial evidence', t => {
   run(['start', 'Calculate and label'])
   run(['stop'], '**VERIFIED 1:** The sum was 9.\n**USER_BLOCKED 2:** I need your private project codename to label the sum.')
   assert.equal(run(['status']).outcome, 'user-blocked')
+})
+
+test('without an event id, an immediate identical reply counts once, the next one counts again', t => {
+  const run = fixture(t)
+  run(['start', 'Run the suite'])
+  const first = run(['stop'], 'Next steps: run the suite')
+  const duplicate = run(['stop'], 'Next steps: run the suite')
+  assert.deepEqual(duplicate, first)
+  assert.equal(run(['status']).attempts, 1)
+  // A fast agent repeating itself is still counted, so it reaches the repeat outcome.
+  assert.equal(run(['stop'], 'Next steps: run the suite').decision, 'allow')
+  assert.equal(run(['status']).outcome, 'repeat')
+  // The CLI passes its run id; it is the only caller, so its stops always count.
+  run(['start', 'Run the suite'])
+  const cli = reply => JSON.parse(spawnSync(process.execPath, [script, 'stop'], {
+    input: reply, encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: run.file, NO_LAZY_EXPECT_RUN: run(['status']).runId }
+  }).stdout)
+  assert.equal(cli('Next steps: run the suite').decision, 'block')
+  assert.equal(cli('Next steps: run the suite').decision, 'allow')
+  assert.equal(run(['status']).outcome, 'repeat')
+})
+
+test('two hooks reporting one stop event count once, however late the second arrives', t => {
+  const run = fixture(t)
+  const stop = (event, reply) => JSON.parse(spawnSync(process.execPath, [script, 'stop'], {
+    input: reply, encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: run.file, NO_LAZY_EVENT: event }
+  }).stdout)
+  run(['start', 'Run the suite'])
+  const first = stop('100:1', 'Next steps: run the suite')
+  assert.equal(first.decision, 'block')
+  // Age the previous stop well past the time window: the event id alone identifies the duplicate.
+  const state = JSON.parse(readFileSync(run.file, 'utf8'))
+  writeFileSync(run.file, JSON.stringify({ ...state, lastStopAt: 1 }))
+  assert.deepEqual(stop('100:1', 'Next steps: run the suite'), first)
+  assert.equal(run(['status']).attempts, 1)
+  // The agent's next stop is a new event, so the same text counts.
+  assert.equal(stop('250:2', 'Next steps: run the suite').decision, 'allow')
+  assert.equal(run(['status']).outcome, 'repeat')
+})
+
+test('session state lives in the per-user state directory, whatever the working directory', t => {
+  const states = mkdtempSync(path.join(tmpdir(), 'no-lazy-states-'))
+  t.after(() => rmSync(states, { recursive: true, force: true }))
+  const env = { ...process.env, NO_LAZY_STATE: '', NO_LAZY_STATE_DIR: states }
+  const call = (cwd, args) => JSON.parse(spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: 'utf8' }).stdout)
+  call(tmpdir(), ['--session', 'abc/1', 'start', 'Ship it'])
+  assert.ok(existsSync(path.join(states, 'claude-abc%2F1.json')))
+  assert.equal(call('/', ['--session', 'abc/1', 'status']).active, true)
+  const empty = spawnSync(process.execPath, [script, '--session', '', 'status'], { env, encoding: 'utf8' })
+  assert.notEqual(empty.status, 0)
+})
+
+test('a lock abandoned by a killed gate is recovered', t => {
+  const run = fixture(t)
+  run(['start', 'Recover'])
+  const lock = run.file + '.lock'
+  const old = new Date(Date.now() - 30000)
+  // A lock from an older version: an empty directory.
+  mkdirSync(lock)
+  utimesSync(lock, old, old)
+  assert.equal(run(['status']).active, true)
+  assert.equal(run(['stop'], 'Next steps: recover').decision, 'block')
+  assert.equal(existsSync(lock), false)
+  // A lock whose owner process has exited.
+  const dead = spawnSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).stdout.trim()
+  mkdirSync(lock)
+  writeFileSync(path.join(lock, 'owner'), dead + ':x')
+  utimesSync(lock, old, old)
+  assert.equal(run(['off']).outcome, 'off')
+  assert.equal(existsSync(lock), false)
+})
+
+test('a lock held by a live process is not taken over', t => {
+  const run = fixture(t)
+  run(['start', 'Wait'])
+  const lock = run.file + '.lock'
+  mkdirSync(lock)
+  writeFileSync(path.join(lock, 'owner'), process.pid + ':x')
+  const old = new Date(Date.now() - 30000)
+  utimesSync(lock, old, old)
+  const busy = spawnSync(process.execPath, [script, 'off'], { encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: run.file } })
+  assert.notEqual(busy.status, 0)
+  assert.match(busy.stderr, /State busy/)
+  assert.equal(readFileSync(path.join(lock, 'owner'), 'utf8'), process.pid + ':x')
 })

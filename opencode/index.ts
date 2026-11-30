@@ -1,15 +1,24 @@
 import { Plugin } from '@opencode/plugin'
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export default Plugin.define({
   id: 'no-lazy',
   async setup(ctx) {
     const cwd = ctx.location.directory
-    const gatePath = path.join(cwd, '.opencode/plugins/no-lazy/gate.mjs')
+    const gatePath = fileURLToPath(new URL('./gate.mjs', import.meta.url))
+    // Existing projects may already load their own copy of this plugin. Compare real paths, since
+    // a project opened through a symbolic link reports a different path for the same file.
+    const projectGate = path.join(cwd, '.opencode/plugins/no-lazy/gate.mjs')
+    if (existsSync(projectGate) && realpathSync(projectGate) !== realpathSync(gatePath)) return
+    // Same per-user directory as core/gate.mjs, so state never depends on a project folder.
+    const stateDir = process.env.NO_LAZY_STATE_DIR ||
+      path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'no-lazy')
     function statePath(id: string) {
-      return path.join(cwd, '.no-lazy', encodeURIComponent(id) + '.json')
+      return path.join(stateDir, 'opencode-' + encodeURIComponent(id) + '.json')
     }
     async function gate(id: string, args: string[], input = '') {
       const output = await new Promise<string>((resolve, reject) => {
@@ -34,14 +43,15 @@ export default Plugin.define({
       await gate(id, ['start', arg])
       return arg + '\nReport VERIFIED 1: <actual check and observed result>. If only the user can unblock you report USER_BLOCKED: <what is needed and why>.'
     }
-    await ctx.command.transform(editor => editor.add({
-      name: 'no-lazy', description: 'Track a task, show status, or switch off',
+    // /nolazy is the same command without the hyphen.
+    for (const name of ['no-lazy', 'nolazy']) await ctx.command.transform(editor => editor.add({
+      name, description: 'Track a task, show status, or switch off',
       async execute({ sessionID, prompt }) {
-        await ctx.session.prompt({ sessionID, text: await activate(sessionID, prompt.text.replace(/^\/no-lazy\b/, '').trim()) })
+        await ctx.session.prompt({ sessionID, text: await activate(sessionID, prompt.text.replace(/^\/no-?lazy\b/, '').trim()) })
       }
     }))
     await ctx.session.hook('prompt', async event => {
-      const match = /^\/no-lazy(?:\s+([\s\S]*))?$/.exec(event.prompt.text.trim())
+      const match = /^\/no-?lazy(?:\s+([\s\S]*))?$/.exec(event.prompt.text.trim())
       if (match) event.prompt.text = await activate(event.sessionID, match[1]?.trim() || '')
     })
     const controller = new AbortController()

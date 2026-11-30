@@ -1,80 +1,111 @@
 # no-lazy
 
-Keep a coding agent working when its final reply is a progress update. The stop gate sends back the missing acceptance criteria, records the outcome, and ends the loop when the agent reports evidence for each criterion or needs something only the user can supply.
+Keep a coding agent working when its final reply is only a progress update. Type `/no-lazy <task>` (or `/nolazy <task>`). From then on, a stop gate reads each final reply. The gate sends the agent back with whatever is missing, and lets the turn end only in these cases:
 
-## Quick setup
+- every acceptance criterion has a `VERIFIED` line
+- the agent needs something only you can provide
+- a limit is reached
 
-From the project where you want the slash command, run this on macOS or Linux with Node.js 22+, npm, and Git access to this private repository:
+Works with Claude Code, Codex (including T3 Code threads) and OpenCode.
+
+[Showcase](docs/index.html): open it in a browser. Click the stage for sound. Add `?theme=ice`, `violet`, `paper` or `cycle` for other colors.
+
+## Install
+
+Requires Node.js 22 or newer. Once the package is published, install it from npm.
 
 ```sh
-npm install --global git+https://github.com/savealamb/no-lazy.git && no-lazy setup
+npm install --global no-lazy
+no-lazy install
 ```
 
-Use a writable npm global prefix on your PATH. If you use GitHub CLI for HTTPS access, sign in and run `gh auth setup-git` once. Setup installs the OpenCode plugin and Claude slash command in the current project and prints the Claude plugin launch command. Codex and the generic runner use the global `no-lazy` executable. Run `no-lazy setup` in each additional project. Your chosen agent must already be installed and authenticated.
+`no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again changes nothing unless a file is out of date.
 
-## Manual installation from a checkout
-
-Run the following from this checkout to capture its location.
+| Agent | What gets installed |
+| --- | --- |
+| Claude Code | Skills `~/.claude/skills/no-lazy` and `~/.claude/skills/nolazy`. Invoking either registers a Stop hook for the rest of that session. |
+| Codex / T3 Code | Skills `~/.agents/skills/no-lazy` and `nolazy`, plus a marked block in `~/.codex/AGENTS.md`. |
+| OpenCode | Plugin `~/.config/opencode/plugins/no-lazy`, which registers `/no-lazy` and `/nolazy`. |
 
 ```sh
-repo=$PWD
+no-lazy doctor                      # check every agent's files; exit 1 if anything is missing or stale
+no-lazy install --agents claude     # only some agents: claude, codex, opencode (comma-separated)
+no-lazy uninstall                   # remove everything no-lazy installed
 ```
 
-## Claude Code
+Uninstall removes only no-lazy's own files and the marked `<!-- no-lazy:begin -->` block. Your own text in `AGENTS.md` and any other skills, commands and hooks stay. Install and uninstall go through a symbolic link such as a dotfiles `AGENTS.md`, keep its permissions and its line endings, and never write into a skill folder that is a link or holds someone else's skill. Install checks every agent first. If a marker is unmatched, a `hooks.json` won't parse, or a folder isn't its own, install stops before changing anything and names the file. Installing over an older version removes these leftovers:
 
-Install the plugin bundle, add the short slash command to your project, then launch Claude in that project.
+- the old `~/.claude/commands/no-lazy.md` command
+- the unmarked `AGENTS.md` instructions
+- the old Claude plugin bundle (removed on uninstall)
 
-```sh
-bundle=$("$repo/claude-code/install")
-cd /path/to/project
-"$repo/claude-code/install-command" "$bundle"
-claude --plugin-dir "$bundle"
+### Per project
+
+Add `--project` to `install`, `doctor` or `uninstall` to work in the current directory instead of your profile (`.claude/skills`, `.agents/skills`, `AGENTS.md`, `.opencode/plugins`). Project files contain no machine paths, so you can commit them. For Codex, a project install also adds `UserPromptSubmit` and `Stop` hooks to `.codex/hooks.json`. Those hooks enforce the gate even if the agent forgets to check its own reply. Review them with `/hooks` in a trusted project, then start a fresh session. [Codex hook docs](https://developers.openai.com/codex/hooks/)
+
+`no-lazy setup` remains as the older spelling of `install --project`. `no-lazy setup t3` installs Codex only.
+
+## Use
+
+```text
+/no-lazy Fix the parser and run its regression tests
+/no-lazy status
+/no-lazy off
 ```
 
-Use `/no-lazy Fix the parser and run its regression test`, `/no-lazy status`, or `/no-lazy off`. The plugin also provides `/no-lazy:no-lazy` directly. Claude uses Bash to record acceptance criteria. Its Stop hook reads the final assistant message and can return a blocking decision.
+`/nolazy` is the same command. In Codex you can also mention the skill as `$no-lazy`. If **Show skills in slash menu** is on, the skill also appears in T3 Code's slash menu. Each session or thread is tracked separately.
 
-## OpenCode 2
+How each agent is held to the task:
 
-Install the server plugin into the project, then open the project in OpenCode.
+- **Claude Code:** the skill records the task and one to five criteria. Its Stop hook then blocks any final reply that lacks evidence. Claude shows a block as a "Stop hook" message. That message is the gate sending the agent back, not an error.
+- **OpenCode:** the plugin checks the last reply when the session finishes. If evidence is missing, it sends the missing items back into the same session.
+- **Codex:** the skill and `AGENTS.md` instructions make the agent pipe its final answer through `no-lazy t3 stop`. That check depends on the agent following the instructions. The project hooks (`--project`) enforce it without that.
+
+## What counts as done
+
+For each numbered criterion the agent writes a line such as `VERIFIED 1: node --test passed all 14 parser tests`. A real user dependency looks like `USER_BLOCKED: Please choose the production region so I can generate the deployment configuration`. The gate checks that evidence was reported and how it is worded. It cannot tell if a claim is true, so review the actual test output when that matters.
+
+The gate stops sending the agent back in these cases:
+
+- after 8 attempts or 1,800 seconds (set `NO_LAZY_MAX_ITERATIONS` and `NO_LAZY_MAX_SECONDS` before starting)
+- when the same block reason comes back twice without new evidence (outcome `repeat`)
+- when you run `off`
+
+Spend limits belong in the agent's own settings.
+
+## State
+
+Session state lives in `~/.local/state/no-lazy/<client>-<session>.json`, so the hook and the agent's shell always agree on the file whatever directory either runs in. `XDG_STATE_HOME` and `NO_LAZY_STATE_DIR` move that directory. If a state file is malformed, the hook logs a diagnostic and lets the turn end. `off` keeps a copy of the damaged file before it resets the state. A lock left by a killed gate is cleared automatically once its process is gone. The [protocol](core/SPEC.md) describes every state field.
+
+## Command-line runner
+
+The CLI can drive an agent in a loop, outside any chat UI. Run it from the project:
 
 ```sh
-"$repo/opencode/install" /path/to/project
-cd /path/to/project
-opencode
-```
-
-Use the same three slash commands. The plugin tracks each session in a separate project state file. After a successful execution, it checks the last assistant step and sends missing criteria back into that session. OpenCode's server plugin API provides command registration and event subscriptions. [OpenCode server plugin documentation](https://opencode.ai/docs/build/plugins/server/)
-
-## Codex and the generic CLI
-
-Place the CLI on your PATH and run it from the working project.
-
-```sh
-export PATH="$repo/cli:$PATH"
-cd /path/to/project
 no-lazy codex 'Fix the parser' 'Regression test passes' 'Existing tests pass'
+no-lazy run 'Fix the parser' 'Tests pass' -- my-agent --flag   # any agent that reads stdin and prints its reply
 no-lazy status
 no-lazy off
 ```
 
-Each Codex attempt runs `codex exec` with its normal configuration. The continuation receives the task, criteria, previous final reply, and missing items. The filesystem carries changes between attempts. Pass Codex options after `--`. The equivalent dedicated entry point is `"$repo/codex/no-lazy" TASK [CRITERION ...]`.
+Each Codex attempt runs `codex exec` with its normal configuration. Pass Codex options after `--`. The continuation includes the task, the criteria, the previous reply and the missing items. The filesystem carries changes between attempts. Agent errors propagate, and a repeat or a limit exits with status 2. The runner keeps its state in `.no-lazy/state.json`. Set `NO_LAZY_STATE` to give each concurrent task its own file.
 
-For another executable that reads its prompt from stdin and writes its final reply to stdout, use `no-lazy run TASK [CRITERION ...] -- COMMAND [ARG ...]`. Agent errors propagate. A repeat or elapsed/iteration limit exits with status 2. A confirmed user dependency and a reported completion allow the process to finish normally.
+## Claude plugin (alternative)
 
-## What counts as done
+To load no-lazy as a plugin for a single launch instead of a skill:
 
-For each numbered criterion the agent supplies a line such as `VERIFIED 1: node --test passed all 14 parser tests`. A user dependency takes the form `USER_BLOCKED: Please choose the production region so I can generate the deployment configuration`. The gate checks reported evidence and wording. An inaccurate test claim can still pass. Review the underlying test output when independent verification matters.
+```sh
+bundle=$(claude-code/install)      # from a checkout; copies the plugin to ~/.local/share/no-lazy/claude-code
+claude --plugin-dir "$bundle"
+```
 
-The default limits are eight stop attempts and 1,800 seconds. Set `NO_LAZY_MAX_ITERATIONS` and `NO_LAZY_MAX_SECONDS` before activation. Native hooks check elapsed time when the agent stops. The CLI also applies the remaining time to the running child. Configure any monetary budget in the agent. Receiving the same block reason twice without new evidence ends the run with outcome `repeat`.
+The plugin's Stop hook is always loaded. Commands are `/no-lazy:no-lazy` and `/no-lazy:nolazy`. If the skill is installed as well, both hooks report each stop and the gate counts it once.
 
-The CLI uses `.no-lazy/state.json`. Claude commands now use `.no-lazy/claude-<session-id>.json`. After updating an older installation, replace the previously installed project command with the updated command using the installation steps above and re-activate the task in Claude. Use a separate `NO_LAZY_STATE` path for each concurrent task. OpenCode uses `.no-lazy/<session-id>.json`. The [protocol](core/SPEC.md) describes the state and decision fields.
+## Development
 
-## Verification
+```sh
+npm test                                    # gate unit tests, CLI, state recovery, T3 hooks, install/uninstall
+OPENCODE_MODEL=provider/model tests/live.sh # real Claude, OpenCode and Codex runs
+```
 
-Run `node --test core/gate.test.mjs` for the gate tests. To exercise the real clients, run `OPENCODE_MODEL=provider/model tests/live.sh` with an available model. It prints a temporary evidence directory and checks the final state of all three runs.
-
-The [live verification record](docs/VERIFICATION.md) includes observed continuations and terminal outcomes. Run `tests/cli.sh` for a local wrapper test without a provider account.
-
-If the state is malformed, the Claude hook logs a diagnostic and allows the turn to end. Running the gate’s off command preserves a copy of the damaged state before disabling tracking. If a killed gate leaves a sibling `.lock` directory, confirm that the gate process has exited before removing the empty directory.
-
-The [six-case acceptance matrix](tests/e2e/results/README.md) links the real transcripts for all four entry points. OpenCode can finish a continuation in the server after `opencode run` returns. Use the saved session for its complete transcript.
+`tests/install.sh` installs into a throwaway home. It checks migration, idempotency, `doctor`, the skill's own Stop hook, project portability and a clean uninstall. The [live verification record](docs/VERIFICATION.md) and the [acceptance matrix](tests/e2e/results/README.md) link real transcripts from all four entry points. OpenCode can finish a continuation in its server after `opencode run` returns. Use the saved session for the complete transcript.

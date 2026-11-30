@@ -1,8 +1,27 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
-
+import { createHash, randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+
+// Per-session state lives in one user directory, so a hook and the agent's shell agree on the
+// file no matter which directory either one runs in.
+export function stateDir() {
+  return process.env.NO_LAZY_STATE_DIR ||
+    path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'no-lazy')
+}
+export function sessionState(client, id) {
+  return path.join(stateDir(), client + '-' + encodeURIComponent(id) + '.json')
+}
+// Two hooks can report the same final reply (for example the Claude plugin and the skill).
+// A hook passes an event id that is the same for both (NO_LAZY_EVENT), and a repeated event
+// returns the earlier verdict instead of counting twice. Without an event id, an identical reply
+// within this window is treated as a duplicate once. The CLI runner is the only caller for its
+// runs and passes the run id, so it is never deduplicated.
+const DUPLICATE_MS = 5000
+// A lock older than this whose owner has exited was left by a killed gate. Past the longer age
+// it is abandoned whoever holds it, since updates take milliseconds.
+const STALE_MS = 10000, ABANDONED_MS = 60000
 
 function load(file) {
   try {
@@ -60,7 +79,7 @@ function inspect(state, reply) {
   if (state.lastReason === reason) return ['repeat', 'Repeated stop without additional verified criteria. ' + reason]
   return ['continue', reason]
 }
-function main(file, command, task, criteria, reply, expectedRun) {
+function main(file, command, task, criteria, reply, expectedRun, event) {
   let state
   try { state = load(file) }
   catch (error) {
@@ -69,7 +88,7 @@ function main(file, command, task, criteria, reply, expectedRun) {
     fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL)
     state = { version: 1, active: false, recoveredFrom: backup }
   }
-  if (['stop', 'abort'].includes(command) && expectedRun && state.runId !== expectedRun)
+  if (['stop', 'timeout', 'abort'].includes(command) && expectedRun && state.runId !== expectedRun)
     return { decision: 'allow', active: false, reason: 'Task was replaced' }
   switch (command) {
     case 'status': return state
@@ -83,48 +102,84 @@ function main(file, command, task, criteria, reply, expectedRun) {
       if (!state.active) return state
       state.active = false; state.outcome = 'agent-error'; break
     case 'off': state.active = false; state.outcome = 'off'; break
+    case 'timeout':
     case 'stop': {
       if (!state.active) return { decision: 'allow', active: false, reason: 'Inactive' }
+      const digest = createHash('sha256').update(reply.trim()).digest('hex')
+      if (command === 'stop' && !expectedRun && state.lastReply === digest &&
+          (event ? state.lastEvent === event : Date.now() - (state.lastStopAt || 0) < DUPLICATE_MS)) {
+        // Without an event id, a later identical reply counts, so a fast agent can't loop uncounted.
+        if (!event) { state.lastStopAt = 0; save(file, state) }
+        return { decision: 'block', active: true, reason: state.lastReason }
+      }
+      state.lastReply = digest
+      state.lastStopAt = Date.now()
+      if (event) state.lastEvent = event; else delete state.lastEvent
       state.attempts++
-      const [outcome, reason] = inspect(state, reply)
+      const [outcome, reason] = command === 'timeout'
+        ? ['limit', 'Configured time limit reached.']
+        : inspect(state, reply)
       state.active = outcome === 'continue'
       state.outcome = outcome
       state.lastReason = reason
       save(file, state)
       return { decision: state.active ? 'block' : 'allow', active: state.active, reason }
     }
-    default: throw Error('Expected start, status, stop or off')
+    default: throw Error('Expected start, status, stop, off, timeout or abort')
   }
   save(file, state)
   return state
 }
-export function gate(args, reply = '', expectedRun = '') {
+function abandoned(lock) {
+  let stat
+  try { stat = fs.statSync(lock) }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error }
+  const age = Date.now() - stat.mtimeMs
+  if (age <= STALE_MS) return false
+  const owner = path.join(lock, 'owner')
+  const holder = fs.existsSync(owner) ? fs.readFileSync(owner, 'utf8') : null
+  const pid = Number(holder?.split(':')[0])
+  if (pid && age <= ABANDONED_MS) {
+    try { process.kill(pid, 0); return false }
+    catch (error) { if (error.code !== 'ESRCH') return false }
+  }
+  // Another gate may have replaced the lock since it was read. Only a lock that is unchanged is removed.
+  return (fs.existsSync(owner) ? fs.readFileSync(owner, 'utf8') : null) === holder
+}
+export function gate(args, reply = '', expectedRun = '', event = '') {
   const session = args[0] === '--session' ? args[1] : ''
-  const name = session ? 'claude-' + encodeURIComponent(session) + '.json' : 'state.json'
-  const file = path.resolve(process.env.NO_LAZY_STATE || path.join('.no-lazy', name))
+  if (args[0] === '--session' && !session) throw Error('Provide a session id after --session')
+  const file = path.resolve(process.env.NO_LAZY_STATE || (session ? sessionState('claude', session) : path.join('.no-lazy', 'state.json')))
   const [command, task, ...criteria] = args[0] === '--session' ? args.slice(2) : args
   if (command === 'status') return load(file)
   if (command === 'stop' && !fs.existsSync(file)) return { decision: 'allow', active: false, reason: 'Inactive' }
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  const lock = file + '.lock'
+  // The lock is a directory holding the owner's pid, so a lock left by a killed gate can be told
+  // apart from one in use.
+  const lock = file + '.lock', owner = path.join(lock, 'owner'), me = process.pid + ':' + randomUUID()
   const deadline = Date.now() + 2000
   const wait = new Int32Array(new SharedArrayBuffer(4))
   for (;;) {
-    try { fs.mkdirSync(lock); break }
+    try { fs.mkdirSync(lock); fs.writeFileSync(owner, me); break }
     catch (error) {
       if (error.code !== 'EEXIST') throw error
+      if (abandoned(lock)) { fs.rmSync(lock, { recursive: true, force: true }); continue }
       if (Date.now() >= deadline) throw Error('State busy: ' + lock)
       Atomics.wait(wait, 0, 0, 15)
     }
   }
-  try { return main(file, command, task, criteria, reply, expectedRun) }
-  finally { fs.rmdirSync(lock) }
+  try { return main(file, command, task, criteria, reply, expectedRun, event) }
+  finally {
+    // Release only a lock this call still owns.
+    try { if (fs.readFileSync(owner, 'utf8') === me) fs.rmSync(lock, { recursive: true, force: true }) }
+    catch (error) { if (error.code !== 'ENOENT') throw error }
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2)
     const command = args[0] === '--session' ? args[2] : args[0]
     const reply = command === 'stop' ? fs.readFileSync(0, 'utf8') : ''
-    console.log(JSON.stringify(gate(args, reply, process.env.NO_LAZY_EXPECT_RUN)))
+    console.log(JSON.stringify(gate(args, reply, process.env.NO_LAZY_EXPECT_RUN, process.env.NO_LAZY_EVENT)))
   } catch (error) { console.error(error.message); process.exitCode = 1 }
 }

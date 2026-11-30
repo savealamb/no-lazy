@@ -1,8 +1,30 @@
 {
   "name": "no-lazy",
-  "version": "0.1.0",
-  "private": true,
-  "engines": { "node": ">=22" },
-  "bin": { "no-lazy": "cli/no-lazy" },
-  "files": ["cli", "core/gate.mjs", "codex", "claude-code", "opencode"]
+  "version": "0.2.0",
+  "description": "Keep coding agents working until every acceptance criterion has verified evidence.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test core/gate.test.mjs && sh tests/cli.sh && sh tests/state.sh && sh tests/t3.sh && sh tests/install.sh"
+  },
+  "bin": {
+    "no-lazy": "cli/no-lazy",
+    "nolazy": "cli/no-lazy"
+  },
+  "files": [
+    "cli",
+    "core/gate.mjs",
+    "t3",
+    "skills",
+    "codex",
+    "claude-code",
+    "opencode",
+    "docs/index.html"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/savealamb/no-lazy.git"
+  }
 }

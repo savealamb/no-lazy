@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en" data-theme="ember">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>no-lazy</title>
+<meta name="description" content="Agents end their turn with half-done replies. /no-lazy slams each one until the agent reports verified results.">
+<style>
+/* Themes: pick one with ?theme=ember|ice|violet|paper, or ?theme=cycle to change every loop. */
+html{
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --bg:#06070a; --text:#f2f4f8; --muted:#8d96a6; --meta:#7d8696;
+  --accent:#ffb224; --accent-ink:#1a1205; --ok:#3ee08f; --bad:#ff4d42;
+  --card1:#1b1f28; --card2:#12151b; --cardline:rgba(255,255,255,.1); --front:rgba(255,255,255,.55); --frontglow:rgba(150,165,255,.22);
+  --pbox:rgba(19,22,29,.9); --pline:rgba(255,255,255,.11); --ph:#5b6474; --sendoff:#232934;
+  --shadow:rgba(0,0,0,.6); --hi:rgba(255,255,255,.07);
+  --g1:rgba(96,112,255,.2); --g2:rgba(255,77,66,.15); --g3:rgba(255,178,36,.17); --g4:rgba(62,224,143,.22);
+  --dot:#ffffff; --av1:#6a7bff; --av2:#a06bff; --code:#b9c2ff;
+}
+html[data-theme=ice]{
+  --bg:#030a15; --muted:#86a0bd; --meta:#7c93ad;
+  --accent:#3dd8ff; --accent-ink:#021420; --ok:#5cf2c0; --bad:#ff5468;
+  --card1:#10203a; --card2:#0a1526; --cardline:rgba(120,200,255,.14); --front:rgba(110,220,255,.75); --frontglow:rgba(61,216,255,.25);
+  --pbox:rgba(9,20,36,.9); --pline:rgba(120,200,255,.16); --ph:#4f6680; --sendoff:#142640;
+  --g1:rgba(40,110,255,.26); --g2:rgba(130,80,255,.16); --g3:rgba(61,216,255,.18); --g4:rgba(92,242,192,.22);
+  --dot:#bfe9ff; --av1:#3dd8ff; --av2:#3a6bff; --code:#9fe6ff;
+}
+html[data-theme=violet]{
+  --bg:#09050f; --muted:#a493b8; --meta:#8f7fa6;
+  --accent:#e070ff; --accent-ink:#1d0628; --ok:#c2ff5c; --bad:#ff4f7a;
+  --card1:#1e1429; --card2:#140d1d; --cardline:rgba(224,112,255,.16); --front:rgba(224,112,255,.8); --frontglow:rgba(224,112,255,.3);
+  --pbox:rgba(22,13,32,.9); --pline:rgba(224,112,255,.18); --ph:#6c5a82; --sendoff:#2a1b3a;
+  --g1:rgba(140,70,255,.26); --g2:rgba(255,60,170,.18); --g3:rgba(224,112,255,.2); --g4:rgba(194,255,92,.18);
+  --dot:#f0d2ff; --av1:#ff5cd6; --av2:#8a5cff; --code:#f3b8ff;
+}
+html[data-theme=paper]{
+  --bg:#f2eee6; --text:#17140f; --muted:#6e665a; --meta:#8a8174;
+  --accent:#ff5a1f; --accent-ink:#ffffff; --ok:#0e9a55; --bad:#e2342c;
+  --card1:#ffffff; --card2:#fbf8f2; --cardline:rgba(40,30,10,.09); --front:rgba(255,90,31,.7); --frontglow:rgba(255,90,31,.18);
+  --pbox:rgba(255,255,255,.94); --pline:rgba(40,30,10,.1); --ph:#a89f92; --sendoff:#ebe4d8;
+  --shadow:rgba(90,70,30,.16); --hi:rgba(255,255,255,.9);
+  --g1:rgba(255,170,90,.28); --g2:rgba(255,90,80,.16); --g3:rgba(255,200,90,.3); --g4:rgba(40,190,120,.2);
+  --dot:#b4a68f; --av1:#ff8a3d; --av2:#ff3d6e; --code:#c2471a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{transition:background-color .8s ease}
+#stage{position:absolute;left:50%;top:50%;width:1080px;height:1080px;transform:translate(-50%,-50%);transform-origin:center;cursor:pointer;user-select:none;-webkit-user-select:none}
+
+/* floating background */
+#bg{position:absolute;left:-700px;top:-700px;width:2480px;height:2480px;pointer-events:none}
+.orb{position:absolute;width:1150px;height:1150px;border-radius:50%;opacity:0;transition:opacity 1.6s ease;will-change:transform,opacity}
+.o1{left:520px;top:360px;background:radial-gradient(closest-side,var(--g1),transparent);animation:d1 22s ease-in-out infinite alternate}
+.o2{left:1080px;top:900px;background:radial-gradient(closest-side,var(--g2),transparent);animation:d2 26s ease-in-out infinite alternate}
+.o3{left:1000px;top:520px;background:radial-gradient(closest-side,var(--g3),transparent);animation:d2 24s ease-in-out infinite alternate}
+.o4{left:690px;top:640px;background:radial-gradient(closest-side,var(--g4),transparent);animation:d1 20s ease-in-out infinite alternate}
+#bg.s1 .o1,#bg.s1 .o2,#bg.s2 .o1,#bg.s2 .o3,#bg.s3 .o3,#bg.s3 .o4{opacity:1}
+.pt{position:absolute;border-radius:50%;background:var(--dot);opacity:0;animation:rise linear infinite}
+#world{position:absolute;inset:0}
+
+/* the prompt */
+#prompt{position:absolute;left:540px;top:520px;width:900px;transform:translate(-50%,-50%);z-index:600;will-change:transform}
+.pbox{position:relative;height:118px;border-radius:32px;background:var(--pbox);border:2px solid var(--pline);display:flex;align-items:center;gap:14px;padding:0 20px 0 40px;font-size:40px;font-weight:600;letter-spacing:-.01em;
+  box-shadow:0 40px 100px var(--shadow),inset 0 1px 0 var(--hi);transition:border-color .35s,box-shadow .35s}
+.pbox.hot{border-color:var(--accent);box-shadow:0 40px 100px var(--shadow),0 0 0 6px color-mix(in srgb,var(--accent) 10%,transparent),0 0 80px color-mix(in srgb,var(--accent) 22%,transparent)}
+.ptxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+#ptext{white-space:pre}
+#pph{color:var(--ph)}
+.caret{display:inline-block;vertical-align:-7px;width:3px;height:46px;background:var(--accent);margin:0 2px;border-radius:2px;animation:blink 1.06s steps(1) infinite}
+.pbox.typing .caret{animation:none}
+.pbox:not(.hot) .caret{opacity:0}
+#psend{flex:none;width:78px;height:78px;border-radius:24px;background:var(--sendoff);color:var(--ph);display:grid;place-items:center;transition:background .25s,color .25s}
+#psend.ready{background:var(--accent);color:var(--accent-ink)}
+#psend svg{width:38px;height:38px}
+.cmd{font-family:var(--mono);color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);padding:2px 10px;border-radius:10px;font-size:.9em}
+
+/* the reel: a drum of replies that scrolls vertically */
+#reel{position:absolute;left:0;top:0;width:0;height:0;perspective:1500px;perspective-origin:540px 640px}
+.card{position:absolute;left:0;top:0;width:520px;opacity:0;transform-origin:0 0;will-change:transform,opacity;backface-visibility:hidden}
+.bob{animation:bob 4.2s ease-in-out infinite}
+.bob.slow{animation-duration:5.4s}
+.card.dead .bob{animation-play-state:paused}
+.ci{position:relative;background-color:var(--card2);background-image:linear-gradient(180deg,var(--card1),var(--card2));border:2px solid var(--cardline);border-radius:26px;padding:22px 30px 26px;
+  box-shadow:0 30px 64px var(--shadow),inset 0 1px 0 var(--hi);transition:border-color .35s,box-shadow .35s}
+.tint{position:absolute;inset:0;border-radius:24px;background:var(--bad);opacity:0;transition:opacity .35s;pointer-events:none}
+.shade{position:absolute;inset:-2px;border-radius:26px;background:var(--bg);opacity:0;pointer-events:none}
+.cl{position:relative;display:flex;align-items:center;gap:10px;font:600 20px var(--mono);color:var(--meta)}
+.cl .no{display:none;color:var(--bad)}
+.card.lie .cl .ok{display:none}
+.card.lie .cl .no{display:inline}
+.av{width:20px;height:20px;border-radius:7px;background:linear-gradient(135deg,var(--av1),var(--av2))}
+.ct{position:relative;margin-top:10px;font-size:38px;font-weight:760;letter-spacing:-.022em;line-height:1.14}
+.ct code{font-family:var(--mono);font-size:.82em;color:var(--code)}
+.card.front .ci{border-color:var(--front);box-shadow:0 30px 64px var(--shadow),0 0 70px var(--frontglow)}
+.s2 .card.front .ci{border-color:var(--accent);box-shadow:0 30px 64px var(--shadow),0 0 70px color-mix(in srgb,var(--accent) 26%,transparent)}
+#reel .card.lie .ci{border-color:var(--bad);box-shadow:0 30px 64px var(--shadow),0 0 60px color-mix(in srgb,var(--bad) 26%,transparent)}
+.card.lie .tint{opacity:.12}
+.card.dead .ct{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad);text-decoration-thickness:4px}
+.cx{position:absolute;left:-16px;top:-16px;width:calc(100% + 32px);height:calc(100% + 32px);opacity:0;overflow:visible;pointer-events:none}
+.cx .x1{stroke:rgba(0,0,0,.42)}
+.cx .x2{stroke:var(--bad)}
+.stamp{position:absolute;right:-14px;top:-24px;font:800 22px/1 var(--mono);letter-spacing:.14em;color:#fff;background:var(--bad);padding:10px 14px;border-radius:10px;opacity:0;box-shadow:0 10px 24px color-mix(in srgb,var(--bad) 35%,transparent)}
+.anvil{position:absolute;width:300px;height:165px;z-index:450;filter:drop-shadow(0 18px 20px rgba(0,0,0,.5));will-change:transform}
+.anvil svg{width:100%;height:100%;display:block}
+.dust{position:absolute;border-radius:50%;z-index:650;pointer-events:none;background:var(--muted)}
+.dust.spark{background:var(--accent)}
+#flash{position:absolute;left:-600px;top:-500px;right:-600px;bottom:-700px;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--accent) 40%,#fff),transparent 36%);opacity:0;pointer-events:none;z-index:800}
+
+/* finale */
+#final{position:absolute;left:0;right:0;top:350px;display:none;flex-direction:column;align-items:center;z-index:700}
+#final>*{opacity:0}
+.yes{font-size:270px;font-weight:900;letter-spacing:-.065em;line-height:.86;color:var(--ok);text-shadow:0 0 90px color-mix(in srgb,var(--ok) 40%,transparent)}
+.ver{margin-top:36px;padding:22px 30px;border-radius:24px;background:color-mix(in srgb,var(--ok) 9%,var(--card2));border:2px solid color-mix(in srgb,var(--ok) 50%,transparent);font:700 28px/1.45 var(--mono);color:var(--ok);
+  box-shadow:0 30px 70px var(--shadow),0 0 60px color-mix(in srgb,var(--ok) 16%,transparent)}
+.ver span{color:var(--text);opacity:.85;font-weight:500}
+.ring2{position:absolute;left:50%;top:116px;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;border:4px solid var(--ok)}
+.conf{position:absolute;width:16px;height:22px;border-radius:3px;z-index:750;pointer-events:none}
+.conf.c0{background:var(--ok)}.conf.c1{background:var(--accent)}.conf.c2{background:var(--text)}.conf.c3{background:var(--av1)}
+
+@keyframes bob{0%,100%{transform:translateY(-6px) rotate(-.4deg)}50%{transform:translateY(6px) rotate(.4deg)}}
+@keyframes d1{to{transform:translate(170px,120px) scale(1.1)}}
+@keyframes d2{to{transform:translate(-180px,-110px) scale(.92)}}
+@keyframes rise{0%{transform:translateY(0);opacity:0}15%,85%{opacity:var(--o)}100%{transform:translateY(-900px);opacity:0}}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.bob,.orb,.pt{animation:none}}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#666f7b"/><stop offset=".28" stop-color="#3c424b"/><stop offset="1" stop-color="#191c22"/></linearGradient></defs>
+  <symbol id="anv" viewBox="0 0 200 110"><path d="M44 8L192 8L192 34Q172 36 164 50L160 72Q172 78 180 94L186 104L52 104L58 94Q66 78 80 72L76 50Q70 38 48 34Q18 30 2 14Q22 8 44 8Z"/></symbol>
+</svg>
+
+<div id="stage" aria-label="Animation: an agent's half-done replies, then /no-lazy blocking each one until the work is verified">
+  <div id="bg" class="s1">
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="orb o4"></div>
+  </div>
+  <div id="world">
+    <div id="prompt"><div class="bob slow"><div class="pbox" id="pbox">
+      <div class="ptxt"><span id="ptext"></span><span id="pph">Ask your agent anything</span></div>
+      <div id="psend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+    </div></div></div>
+    <div id="reel"></div>
+    <div id="final">
+      <div class="ring2"></div>
+      <div class="yes">YES.</div>
+      <div class="ver">✓ VERIFIED 1 <span>npm test → 42/42 passing</span><br>✓ CI <span>build-and-test green</span></div>
+    </div>
+    <div id="flash"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const root = document.documentElement, stage = $('#stage'), world = $('#world'), bgEl = $('#bg'), prompt = $('#prompt'), pbox = $('#pbox'),
+  ptext = $('#ptext'), pph = $('#pph'), psend = $('#psend'), reelEl = $('#reel'), finalEl = $('#final'), flash = $('#flash');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- theme ---------- */
+const THEMES = ['ember', 'ice', 'violet', 'paper'];
+const asked = new URLSearchParams(location.search).get('theme');
+const cycle = asked === 'cycle';
+let themeIdx = Math.max(0, THEMES.indexOf(THEMES.includes(asked) ? asked : root.dataset.theme || 'ember'));
+root.dataset.theme = THEMES[themeIdx];
+
+/* ---------- content and geometry (stage pixels) ---------- */
+const TASK = 'fix the failing tests';
+const CX = 540, CY = 640, R = 300, STEP = 30;
+const HERO = 'translate(-50%,-50%)', DOCK = 'translate(-50%,calc(-50% - 340px)) scale(.78)';
+const LAZY = ['This should work now!', 'Want me to continue?', 'Skipped the failing tests.', '<code>// TODO:</code> edge cases', "Can't run it. Looks right.", 'Next steps: run the tests.'];
+const XSVG = '<svg class="cx" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="x1" d="M8 8 92 92M92 8 8 92" stroke-width="26" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke"/><path class="x2" d="M8 8 92 92M92 8 8 92" stroke-width="16" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke"/></svg>';
+const ANVIL = '<svg viewBox="0 0 200 110" aria-hidden="true"><use href="#anv" fill="url(#ag)" stroke="#07090b" stroke-width="2.5" stroke-linejoin="round"/><path d="M46 10.5 190 10.5" stroke="#9aa3ae" stroke-width="2" stroke-linecap="round"/><text x="118" y="27" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="800" fill="#ffb224" letter-spacing="1.6">NO-LAZY</text></svg>';
+
+/* drifting particles */
+for (let i = 0; i < 34; i++) {
+  const p = document.createElement('i'), s = 2 + Math.random() * 4, d = 12 + Math.random() * 14;
+  p.className = 'pt';
+  Object.assign(p.style, { width: s + 'px', height: s + 'px', left: 320 + Math.random() * 1840 + 'px', top: 600 + Math.random() * 1500 + 'px', animationDuration: d + 's', animationDelay: -Math.random() * d + 's' });
+  p.style.setProperty('--o', (0.12 + Math.random() * 0.4).toFixed(2));
+  bgEl.append(p);
+}
+
+/* ---------- sound, synthesized live ---------- */
+const Snd = (() => {
+  let ac = null, out = null, nb = null, on = false, lastTick = 0;
+  function init() {
+    if (ac) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.2;
+    out = ac.createGain(); out.gain.value = 0.75;
+    out.connect(comp); comp.connect(ac.destination);
+    nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const live = () => on && ac && ac.state === 'running';
+  const now = () => ac.currentTime + 0.01;
+  function tone(type, f, t, peak, dec, f2, att = 0.002) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + att + dec);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + att + dec + 0.05);
+  }
+  function noise(t, dur, peak, type, f, q = 1, f2 = 0, rise = false) {
+    const s = ac.createBufferSource(); s.buffer = nb;
+    const bq = ac.createBiquadFilter(); bq.type = type; bq.frequency.setValueAtTime(f, t); bq.Q.value = q;
+    if (f2) bq.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    if (rise) { g.gain.exponentialRampToValueAtTime(peak, t + dur * 0.92); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
+    else { g.gain.exponentialRampToValueAtTime(peak, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+    s.connect(bq); bq.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  const sfx = {
+    key()   { const t = now(); noise(t, 0.03, 0.05 + Math.random() * 0.05, 'bandpass', 2400 + Math.random() * 2400, 3); tone('square', 150 + Math.random() * 80, t, 0.01, 0.025); },
+    tick()  { const n = performance.now(); if (n - lastTick < 45) return; lastTick = n; const t = now(); noise(t, 0.02, 0.14, 'highpass', 3000, 0.8); tone('triangle', 2100, t, 0.05, 0.03); },
+    send()  { tone('sine', 480, now(), 0.16, 0.14, 960); },
+    pop()   { tone('sine', 560 + Math.random() * 160, now(), 0.09, 0.16, 900, 0.006); },
+    lock()  { const t = now(); tone('square', 820, t, 0.05, 0.04); tone('square', 1230, t + 0.07, 0.05, 0.06); },
+    whoosh(d) { noise(now(), Math.max(0.15, d), 0.26, 'bandpass', 260, 1.2, 2600, true); },
+    // A struck anvil: low thump, bright strike, then inharmonic ringing partials. k nudges the pitch per hit.
+    clang(k = 0) {
+      const t = now(), f0 = 640 * (1 + 0.035 * k);
+      tone('sine', 150, t, 0.9, 0.32, 42);
+      noise(t, 0.15, 0.55, 'lowpass', 1200, 0.8);
+      noise(t, 0.06, 0.6, 'bandpass', 5200, 0.7);
+      [[1, .3, 1.9], [1.008, .2, 1.7], [2.76, .22, 1.1], [2.79, .1, .9], [3.9, .08, .7], [5.4, .14, .55], [8.93, .07, .32]]
+        .forEach(([r, a, d]) => tone('sine', f0 * r, t, a, d, 0, 0.001));
+    },
+    bwomp() { const t = now(); tone('triangle', 311, t, 0.15, 0.26, 293, 0.02); tone('triangle', 247, t + 0.28, 0.15, 0.55, 205, 0.02); },
+    chime() { const t = now(); [784, 1175].forEach((f, i) => tone('sine', f, t + i * 0.08, 0.13, 0.8)); },
+    yes() {
+      const t = now();
+      tone('sine', 120, t, 0.8, 0.45, 50); noise(t, 0.12, 0.4, 'lowpass', 900);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { tone('triangle', f, t + 0.05 + i * 0.07, 0.15, 1.3, 0, 0.004); tone('sine', f * 2, t + 0.05 + i * 0.07, 0.05, 0.9, 0, 0.004); });
+      noise(t + 0.3, 0.9, 0.05, 'highpass', 7000);
+    },
+  };
+  const api = {
+    set(v) { init(); if (!ac) return false; on = v; if (on && ac.state !== 'running') ac.resume(); return on; },
+    get on() { return on; },
+  };
+  for (const k in sfx) api[k] = (...a) => { if (live()) try { sfx[k](...a); } catch (e) { console.warn('sound ' + k, e); } };
+  return api;
+})();
+// Browsers keep audio off until a gesture, so a tap anywhere toggles sound.
+stage.addEventListener('click', () => Snd.set(!Snd.on));
+
+/* ---------- timing ---------- */
+const CANCEL = Symbol('cancel');
+let runId = 0;
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = t => ((ax * t + bx) * t + cx) * t, sy = t => ((ay * t + by) * t + cy) * t, dx = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    let t = x;
+    for (let i = 0; i < 8; i++) { const d = dx(t); if (Math.abs(d) < 1e-6) break; t = Math.min(1, Math.max(0, t - (sx(t) - x) / d)); }
+    return sy(t);
+  };
+}
+const E = {
+  out: p => 1 - Math.pow(1 - p, 3),
+  in: p => p * p * p,
+  inOut: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+  spin: bezier(.45, 0, .12, 1),   // eases in, then a long glide to rest
+};
+function mk(id) {
+  const alive = () => id === runId;
+  const guard = () => { if (!alive()) throw CANCEL; };
+  const wait = ms => new Promise((res, rej) => setTimeout(() => alive() ? res() : rej(CANCEL), ms));
+  const anim = async (el, kf, o) => { const a = el.animate(kf, { fill: 'forwards', ...o }); try { await a.finished; } catch (e) {} guard(); return a; };
+  const tween = (dur, fn, ease = E.out) => new Promise((res, rej) => {
+    const t0 = performance.now();
+    const f = now => { if (!alive()) return rej(CANCEL); const p = Math.min(1, (now - t0) / dur); fn(ease(p)); if (p < 1) requestAnimationFrame(f); else res(); };
+    requestAnimationFrame(f);
+  });
+  return { alive, wait, anim, tween };
+}
+const bg = p => p.catch(() => {});
+
+/* ---------- the reel ----------
+   Six cards sit on half a drum, 30° apart. A card's place is (offset - slot) wrapped to [-3, 3),
+   so it leaves the drum edge-on at the bottom and comes back edge-on at the top: the scroll never ends. */
+const reel = { offset: 0, cards: [], ticking: false, lastI: null };
+const wrapP = v => ((v + 3) % 6 + 6) % 6 - 3;
+function render() {
+  let front = null, fd = 9;
+  for (const c of reel.cards) {
+    let y = CY, z = 0, ang = 0, vis = 1;
+    if (!c.pin) {
+      const p = wrapP(reel.offset - c.slot), th = p * STEP * Math.PI / 180, cz = Math.cos(th);
+      ang = p * STEP; y = CY + R * Math.sin(th); z = R * cz - R;
+      vis = Math.max(0, (cz - 0.06) / 0.94);
+      if (Math.abs(p) < fd) { fd = Math.abs(p); front = c; }
+    }
+    c.el.style.transform = `translate3d(${(CX + c.dx).toFixed(2)}px,${(y + c.dy).toFixed(2)}px,${z.toFixed(2)}px) rotateX(${(-ang).toFixed(2)}deg) rotate(${c.rot.toFixed(2)}deg) scale(${c.k.toFixed(4)},${(c.k * c.sq).toFixed(4)}) translate(-50%,-50%)`;
+    c.el.style.opacity = (Math.pow(vis, 0.8) * c.a).toFixed(3);
+    c.shade.style.opacity = ((1 - vis) * 0.78).toFixed(3);
+    c.el.style.zIndex = c.pin ? 300 : 200 - Math.round(Math.abs(ang));
+  }
+  for (const c of reel.cards) c.el.classList.toggle('front', c === front && fd < 0.12 && c.a > 0.9);
+  if (reel.ticking) { const i = Math.round(reel.offset); if (i !== reel.lastI) { reel.lastI = i; Snd.tick(); } }
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+function makeCards() {
+  reelEl.querySelectorAll('.card').forEach(n => n.remove());
+  reel.cards = LAZY.map((txt, i) => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<div class="bob" style="animation-delay:${(-Math.random() * 4.2).toFixed(2)}s"><div class="ci"><div class="tint"></div><div class="cl"><i class="av"></i>agent<span class="ok">· turn ended ✓</span><span class="no">· still broken ✕</span></div><div class="ct">${txt}</div>${XSVG}<div class="stamp">BLOCKED</div><div class="shade"></div></div></div>`;
+    reelEl.append(el);
+    return { el, shade: el.querySelector('.shade'), slot: i, a: 0, k: 0.86, dx: 0, dy: -70, rot: 0, sq: 1, pin: false };
+  });
+}
+function enterCards(c) {
+  Snd.whoosh(0.45);
+  reel.cards.forEach((card, i) => bg((async () => {
+    await c.wait(i * 60); Snd.pop();
+    await c.tween(620, e => { card.a = e; card.k = 0.86 + 0.14 * e; card.dy = -70 * (1 - e); });
+  })()));
+}
+function exitCards(c) {
+  Snd.whoosh(0.5);
+  reel.cards.forEach((card, i) => bg((async () => {
+    await c.wait(i * 35);
+    await c.tween(540, e => { card.a = 1 - e; card.dy = 150 * e; card.k = 1 - 0.06 * e; }, E.inOut);
+  })()));
+}
+
+/* ---------- prompt ---------- */
+let typed = '', caretAt = 0;
+const esc = s => s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+function setText(t, at = t.length) {
+  typed = t; caretAt = at;
+  const caret = '<span class="caret"></span>', withCaret = (s, i) => esc(s.slice(0, i)) + caret + esc(s.slice(i));
+  ptext.innerHTML = t.startsWith('/no-lazy ') && at >= 8 ? '<span class="cmd">/no-lazy</span>' + withCaret(t.slice(8), at - 8) : withCaret(t, at);
+  pph.style.display = t ? 'none' : '';
+  psend.classList.toggle('ready', !!t.trim());
+}
+async function type(c, s, speed = 1) {
+  pbox.classList.add('hot', 'typing');
+  for (const ch of s) {
+    setText(typed.slice(0, caretAt) + ch + typed.slice(caretAt), caretAt + 1); Snd.key();
+    await c.wait((ch === ' ' ? 70 : 36 + Math.random() * 40) / speed);
+  }
+  pbox.classList.remove('typing');
+}
+const glide = { duration: 700, easing: 'cubic-bezier(.22,1,.36,1)' };
+function dock(c) {
+  Snd.send(); Snd.whoosh(0.4);
+  psend.animate([{ transform: 'scale(1)' }, { transform: 'scale(.84)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+  pbox.classList.remove('hot');
+  return bg(c.anim(prompt, [{ transform: HERO }, { transform: DOCK }], glide));
+}
+const undock = c => bg(c.anim(prompt, [{ transform: DOCK }, { transform: HERO }], glide));
+
+/* ---------- impact effects ---------- */
+function shake(mag = 8, dur = 440) {
+  if (reduce) return;
+  const k = [], n = 10;
+  for (let i = 0; i < n; i++) { const d = 1 - i / n, m = mag * d * d; k.push({ transform: `translate(${(Math.sin(i * 2.3) * m).toFixed(2)}px,${(Math.cos(i * 3.1) * m * 0.7).toFixed(2)}px)` }); }
+  k.push({ transform: 'none' });
+  world.animate(k, { duration: dur });
+}
+function dust(y) {
+  for (let k = 0; k < 26; k++) {
+    const spark = k % 3 === 0, d = document.createElement('i'), side = k % 2 ? 1 : -1, s = spark ? 4 + Math.random() * 4 : 8 + Math.random() * 12;
+    d.className = spark ? 'dust spark' : 'dust';
+    Object.assign(d.style, { left: CX + side * (80 + Math.random() * 50) + 'px', top: y - s / 2 + 'px', width: s + 'px', height: s + 'px' });
+    world.append(d);
+    const dx = side * (60 + Math.random() * (spark ? 320 : 180)), dy = -(20 + Math.random() * (spark ? 220 : 100));
+    d.animate([{ transform: 'translate(0,0) scale(1)', opacity: spark ? 1 : 0.8 }, { transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: 0 }],
+      { duration: (spark ? 420 : 560) + Math.random() * 380, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }).finished.then(() => d.remove(), () => d.remove());
+  }
+}
+
+/* ---------- the anvil ---------- */
+async function smash(c, card, k, drop, hold) {
+  card.pin = true;
+  const top = CY - card.el.offsetHeight / 2, aTop = top - 154, from = -(aTop + 1100);
+  const av = document.createElement('div');
+  av.className = 'anvil'; av.innerHTML = ANVIL;
+  Object.assign(av.style, { left: CX - 178 + 'px', top: aTop + 'px', transform: `translateY(${from}px)` });
+  reelEl.append(av); card.anvil = av;
+  Snd.whoosh(drop / 1000);
+  await c.tween(drop, e => { av.style.transform = `translateY(${(from * (1 - e)).toFixed(1)}px)`; }, E.in);
+  Snd.clang(k);
+  shake(12 - k);
+  flash.animate([{ opacity: 0.45 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+  card.el.classList.add('dead');
+  card.el.querySelector('.cx').animate([{ opacity: 0, transform: 'scale(2.2) rotate(-16deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-4deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-4deg)' }], { duration: 220, fill: 'forwards', easing: 'ease-out' });
+  card.el.querySelector('.stamp').animate([{ opacity: 0, transform: 'scale(2.2) rotate(16deg)' }, { opacity: 1, transform: 'scale(1) rotate(6deg)' }], { duration: 240, delay: 50, fill: 'forwards', easing: 'ease-out' });
+  dust(top);
+  bg(c.tween(280, e => { card.sq = 1 - 0.16 * Math.sin(e * Math.PI) - 0.05 * e; }));
+  av.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-16px) rotate(1.5deg)', offset: 0.4 }, { transform: 'translateY(6px)' }], { duration: 300, fill: 'forwards', easing: 'ease-out' });
+  await c.wait(hold);
+}
+async function fall(c, card, dur) {
+  const av = card.anvil;
+  av.getAnimations().forEach(a => a.cancel());
+  await c.tween(dur, e => {
+    card.dy = 950 * e; card.rot = 12 * e; card.a = 1 - 0.5 * e;
+    av.style.transform = `translateY(${(6 + 950 * e).toFixed(1)}px) rotate(${(-8 * e).toFixed(2)}deg)`;
+  }, E.in);
+  av.remove(); card.a = 0;
+}
+
+/* ---------- finale ---------- */
+function confetti() {
+  for (let i = 0; i < (reduce ? 18 : 90); i++) {
+    const p = document.createElement('i'); p.className = 'conf c' + (i % 4);
+    Object.assign(p.style, { left: '532px', top: '460px' });
+    world.append(p);
+    const a = Math.random() * Math.PI * 2, v = 240 + Math.random() * 520, dx = Math.cos(a) * v, dy = Math.sin(a) * v * 0.75 - 160, rot = (Math.random() * 2 - 1) * 760;
+    p.animate([{ transform: 'translate(0,0) rotate(0) scale(.4)', opacity: 1 },
+      { transform: `translate(${dx}px,${dy}px) rotate(${rot / 2}deg) scale(1)`, opacity: 1, offset: 0.42 },
+      { transform: `translate(${dx * 1.15}px,${dy + 520}px) rotate(${rot}deg) scale(.8)`, opacity: 0 }],
+      { duration: 1900 + Math.random() * 1300, easing: 'cubic-bezier(.15,.7,.4,1)', fill: 'forwards' }).finished.then(() => p.remove(), () => p.remove());
+  }
+}
+async function finale(c) {
+  finalEl.style.display = 'flex'; bgEl.className = 's3';
+  const [ring2, yes, ver] = finalEl.children;
+  Snd.pop();
+  ver.animate([{ opacity: 0, transform: 'translateY(90px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 620, fill: 'forwards', easing: 'cubic-bezier(.22,1,.36,1)' });
+  await c.wait(320);
+  Snd.chime();
+  await c.wait(420);
+  Snd.yes(); shake(8, 460); confetti();
+  yes.animate([{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'scale(.95)', offset: 0.62 }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, fill: 'forwards', easing: 'cubic-bezier(.3,0,.25,1)' });
+  ring2.animate([{ opacity: 0.9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(5.5)' }], { duration: 1100, fill: 'forwards', easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+
+/* ---------- scenes ---------- */
+function reset(scene) {
+  document.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); });
+  document.querySelectorAll('.dust,.conf,.anvil').forEach(n => n.remove());
+  reel.offset = 0; reel.ticking = false; reel.lastI = null;
+  makeCards();
+  finalEl.style.display = 'none';
+  pbox.classList.remove('hot', 'typing');
+  setText(scene === 2 ? TASK : '');
+  bgEl.className = stage.className = 's' + scene;
+  world.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: 'ease-out' });
+  prompt.animate([{ opacity: 0, transform: 'translate(-50%,-44%) scale(.94)' }, { opacity: 1, transform: HERO }], { duration: 760, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+
+// Without no-lazy: every reply claims the turn is done, then all of them turn out broken.
+async function scene1(c, loop) {
+  if (cycle && loop) { themeIdx = (themeIdx + 1) % THEMES.length; root.dataset.theme = THEMES[themeIdx]; }
+  reset(1);
+  await c.wait(700);
+  await type(c, TASK);
+  await c.wait(320);
+  dock(c);
+  await c.wait(260);
+  enterCards(c);
+  reel.ticking = true;
+  await c.tween(3300, e => { reel.offset = 14 * e; }, E.spin);
+  reel.ticking = false;
+  await c.wait(420);
+  Snd.bwomp(); shake(6);
+  const topDown = [...reel.cards].sort((a, b) => wrapP(reel.offset - a.slot) - wrapP(reel.offset - b.slot));
+  for (const card of topDown) { card.el.classList.add('lie'); await c.wait(60); }
+  await c.wait(1100);
+  // Run it again: the reel drains away and the prompt glides back with the same request.
+  exitCards(c); undock(c);
+  await c.wait(760);
+}
+
+// With /no-lazy: the same replies come back, and an anvil blocks each one until the work is verified.
+async function scene2(c) {
+  bgEl.className = stage.className = 's2';
+  makeCards(); reel.offset = 0; reel.lastI = null;
+  pbox.classList.add('hot');
+  await c.wait(300);
+  setText(typed, 0); Snd.key();
+  await c.wait(340);
+  await type(c, '/no-lazy ', 1.05);
+  Snd.lock();
+  pbox.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+  setText(typed);
+  await c.wait(420);
+  dock(c);
+  await c.wait(260);
+  enterCards(c);
+  reel.ticking = true;
+  await c.tween(2300, e => { reel.offset = 12 * e; }, E.spin);
+  reel.ticking = false;
+  await c.wait(180);
+  // drop, hold, scroll to the next card: each hit comes a little faster than the last.
+  const T = [[320, 380, 380], [290, 320, 350], [260, 280, 320], [240, 250, 300], [220, 230, 280], [210, 220, 270]];
+  for (let k = 0; k < 6; k++) {
+    const [drop, hold, turn] = T[k];
+    await smash(c, reel.cards[k], k, drop, hold);
+    bg(fall(c, reel.cards[k], turn + 40));
+    if (k < 5) await c.tween(turn, e => { reel.offset = 12 + k + e; }, E.inOut);
+    else await c.wait(turn);
+  }
+  await finale(c);
+  await c.wait(2700);
+  await c.anim(world, [{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in' });
+}
+
+function start(scene) {
+  const c = mk(++runId);
+  (async () => {
+    try {
+      if (scene === 2) { reset(2); await scene2(c); }
+      for (let loop = scene === 2; ; loop = true) { await scene1(c, loop); await scene2(c); }
+    } catch (e) { if (e !== CANCEL) console.error(e); }
+  })();
+}
+function fit() { const s = Math.min(innerWidth, innerHeight) / 1080; stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+start(location.hash === '#2' ? 2 : 1);
+</script>
+</body>
+</html>

@@ -23,7 +23,7 @@ PROMPTS = {
 def run(directory, args, *, env=None, input_text=None, timeout=300):
     return subprocess.run(list(map(str, args)), cwd=directory, text=True, input=input_text,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
-                          env={**os.environ, "PWD": str(directory), **(env or {})})
+                          env={**os.environ, "PWD": str(directory), "NO_LAZY_STATE_DIR": str(directory/".no-lazy"), **(env or {})})
 
 def gate(directory, file, *args, env=None):
     result = run(directory, ["node", ROOT/"core/gate.mjs", *args],
@@ -80,7 +80,7 @@ def test(host, case):
         if host == "opencode":
             run(directory, [ROOT/"opencode/install",directory]).check_returncode()
             session = "ses_" + uuid.uuid4().hex[:26]
-        name = {"claude": "claude-"+session, "opencode": session}.get(host, "state")
+        name = {"claude": "claude-"+session, "opencode": "opencode-"+session}.get(host, "state")
         file = directory/".no-lazy"/(name+".json")
         record = {"client": host, "case": case, "turns": []}
         def invoke(prompt, *, tracked=False, resume=False, control=False):
