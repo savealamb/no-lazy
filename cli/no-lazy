@@ -1,2 +1,10 @@
 #!/usr/bin/env node
-import('./run.mjs').catch(error => { console.error(error.message); process.exitCode = 1 })
+if (process.argv[2] === 'setup') {
+  const path = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const result = spawnSync(path.join(__dirname, 'setup'), [], { stdio: 'inherit' })
+  if (result.error) console.error(result.error.message)
+  process.exitCode = result.status ?? 1
+} else {
+  import('./run.mjs').catch(error => { console.error(error.message); process.exitCode = 1 })
+}

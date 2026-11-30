@@ -1,15 +1,9 @@
-import { spawn, spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
+import { gate } from '../core/gate.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const gatePath = fileURLToPath(new URL('../core/gate.mjs', import.meta.url))
-function gate(args, input = '', runId = '') {
-  const result = spawnSync(process.execPath, [gatePath, ...args], { encoding: 'utf8', input, env: { ...process.env, NO_LAZY_EXPECT_RUN: runId } })
-  if (result.status !== 0) throw Error(result.stderr)
-  return JSON.parse(result.stdout)
-}
 // Kill the process group on timeout so a shell's descendants cannot keep pipes open.
 function runAgent(cmd, prompt, remaining) {
   return new Promise((resolve, reject) => {

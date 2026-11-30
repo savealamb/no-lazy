@@ -2,12 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-const args = process.argv.slice(2)
-const session = args[0] === '--session' ? args.splice(0, 2)[1] : ''
-const name = session ? 'claude-' + encodeURIComponent(session) + '.json' : 'state.json'
-const file = path.resolve(process.env.NO_LAZY_STATE || path.join('.no-lazy', name))
-const [command, task, ...criteria] = args
-function load() {
+import { pathToFileURL } from 'node:url'
+
+function load(file) {
   try {
     const state = JSON.parse(fs.readFileSync(file, 'utf8'))
     if (state?.version !== 1 || typeof state.active !== 'boolean' || (state.active &&
@@ -21,7 +18,7 @@ function load() {
     throw error
   }
 }
-function save(state) {
+function save(file, state) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const temp = file + '.' + randomUUID()
   try {
@@ -63,16 +60,16 @@ function inspect(state, reply) {
   if (state.lastReason === reason) return ['repeat', 'Repeated stop without additional verified criteria. ' + reason]
   return ['continue', reason]
 }
-function main(reply) {
+function main(file, command, task, criteria, reply, expectedRun) {
   let state
-  try { state = load() }
+  try { state = load(file) }
   catch (error) {
     if (command !== 'off' || !(error instanceof SyntaxError || error.message === 'Invalid state at ' + file)) throw error
     const backup = file + '.invalid-' + randomUUID()
     fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL)
     state = { version: 1, active: false, recoveredFrom: backup }
   }
-  if (['stop', 'abort'].includes(command) && process.env.NO_LAZY_EXPECT_RUN && state.runId !== process.env.NO_LAZY_EXPECT_RUN)
+  if (['stop', 'abort'].includes(command) && expectedRun && state.runId !== expectedRun)
     return { decision: 'allow', active: false, reason: 'Task was replaced' }
   switch (command) {
     case 'status': return state
@@ -93,18 +90,21 @@ function main(reply) {
       state.active = outcome === 'continue'
       state.outcome = outcome
       state.lastReason = reason
-      save(state)
+      save(file, state)
       return { decision: state.active ? 'block' : 'allow', active: state.active, reason }
     }
     default: throw Error('Expected start, status, stop or off')
   }
-  save(state)
+  save(file, state)
   return state
 }
-function dispatch() {
-  if (command === 'status') return load()
+export function gate(args, reply = '', expectedRun = '') {
+  const session = args[0] === '--session' ? args[1] : ''
+  const name = session ? 'claude-' + encodeURIComponent(session) + '.json' : 'state.json'
+  const file = path.resolve(process.env.NO_LAZY_STATE || path.join('.no-lazy', name))
+  const [command, task, ...criteria] = args[0] === '--session' ? args.slice(2) : args
+  if (command === 'status') return load(file)
   if (command === 'stop' && !fs.existsSync(file)) return { decision: 'allow', active: false, reason: 'Inactive' }
-  const reply = command === 'stop' ? fs.readFileSync(0, 'utf8') : ''
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const lock = file + '.lock'
   const deadline = Date.now() + 2000
@@ -117,8 +117,14 @@ function dispatch() {
       Atomics.wait(wait, 0, 0, 15)
     }
   }
-  try { return main(reply) }
+  try { return main(file, command, task, criteria, reply, expectedRun) }
   finally { fs.rmdirSync(lock) }
 }
-try { console.log(JSON.stringify(dispatch())) }
-catch (error) { console.error(error.message); process.exitCode = 1 }
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    const args = process.argv.slice(2)
+    const command = args[0] === '--session' ? args[2] : args[0]
+    const reply = command === 'stop' ? fs.readFileSync(0, 'utf8') : ''
+    console.log(JSON.stringify(gate(args, reply, process.env.NO_LAZY_EXPECT_RUN)))
+  } catch (error) { console.error(error.message); process.exitCode = 1 }
+}
