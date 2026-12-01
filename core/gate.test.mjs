@@ -32,6 +32,29 @@ test('missing criteria are reported individually and evidence unlocks completion
   assert.equal(run(['status']).outcome, 'complete')
 })
 
+test('a bracketed limit sets the task time, and the default stays 30 minutes', t => {
+  const run = fixture(t)
+  const started = run(['start', '[2h] fix the parser', 'parser passes'])
+  assert.equal(started.maxSeconds, 7200)
+  assert.equal(started.task, 'fix the parser')
+  assert.deepEqual(started.criteria, ['parser passes'])
+  assert.equal(run(['start', '[90 s] quick check']).maxSeconds, 90)
+  assert.equal(run(['start', '[45M] mixed case']).maxSeconds, 2700)
+  assert.equal(run(['start', '[1D] a day']).maxSeconds, 86400)
+  assert.equal(run(['start', 'default limit']).maxSeconds, 1800)
+  // Without a unit the bracket is part of the task, not a limit.
+  const plain = run(['start', '[1] checklist item'])
+  assert.equal(plain.maxSeconds, 1800)
+  assert.equal(plain.task, '[1] checklist item')
+  for (const bad of ['[0m] task', '[999d] task']) {
+    const result = spawnSync(process.execPath, [script, 'start', bad], {
+      cwd: path.dirname(run.file), encoding: 'utf8', env: { ...process.env, NO_LAZY_STATE: run.file }
+    })
+    assert.equal(result.status, 1, bad)
+    assert.match(result.stderr, /time limit must be/)
+  }
+})
+
 test('repeat cap and iteration cap preserve the reason for stopping', t => {
   for (const [max, expected] of [['5', 'repeat'], ['2', 'limit']]) {
     const run = fixture(t, { NO_LAZY_MAX_ITERATIONS: max })

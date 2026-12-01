@@ -62,6 +62,8 @@ no-lazy uninstall > /dev/null
 for gone in "$skill" "$HOME/.claude/skills/nolazy" "$HOME/.agents/skills/no-lazy" "$HOME/.agents/skills/nolazy" "$XDG_CONFIG_HOME/opencode/plugins/no-lazy"; do
   test ! -e "$gone"
 done
+# Folders that install created and uninstall emptied go too; the home folder stays.
+test ! -e "$HOME/.agents"
 test "$(cat "$HOME/.codex/AGENTS.md")" = 'My own notes'
 test -f "$HOME/.claude/commands/other.md"
 

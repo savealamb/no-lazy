@@ -1,0 +1,48 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ubuntu-latest / Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: node cli/no-lazy --version
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the packed Windows installation
+        shell: cmd
+        run: |
+          call npm.cmd run test:node || exit /b 1
+          call npm.cmd pack || exit /b 1
+          set "NPM_CONFIG_PREFIX=%RUNNER_TEMP%\NoLazy npm"
+          set "PATH=%NPM_CONFIG_PREFIX%;%PATH%"
+          set "CODEX_HOME=%RUNNER_TEMP%\NoLazy Codex"
+          mkdir "%CODEX_HOME%"
+          cmd.exe /d /c "npm.cmd install --global .\no-lazy-0.2.0.tgz && no-lazy.cmd install" || exit /b 1
+          call nolazy.cmd --version || exit /b 1
+          call no-lazy.cmd doctor --agents codex || exit /b 1
+          call no-lazy.cmd install --project --agents codex || exit /b 1
+          call no-lazy.cmd doctor --project --agents codex || exit /b 1
+          call no-lazy.cmd uninstall --project || exit /b 1
+          call no-lazy.cmd uninstall || exit /b 1

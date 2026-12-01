@@ -1,13 +1,23 @@
 {
   "name": "no-lazy",
   "version": "0.2.0",
+  "license": "MIT",
   "description": "Keep coding agents working until every acceptance criterion has verified evidence.",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "opencode",
+    "agents",
+    "stop-hook",
+    "cli"
+  ],
   "type": "commonjs",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test core/gate.test.mjs && sh tests/cli.sh && sh tests/state.sh && sh tests/t3.sh && sh tests/install.sh"
+    "test": "npm run test:node && sh tests/cli.sh && sh tests/state.sh && sh tests/t3.sh && sh tests/install.sh",
+    "test:node": "node --test core/gate.test.mjs"
   },
   "bin": {
     "no-lazy": "cli/no-lazy",
@@ -25,5 +35,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/savealamb/no-lazy.git"
+  },
+  "homepage": "https://github.com/savealamb/no-lazy#readme",
+  "bugs": {
+    "url": "https://github.com/savealamb/no-lazy/issues"
   }
 }

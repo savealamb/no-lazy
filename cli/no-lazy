@@ -1,7 +1,28 @@
 #!/usr/bin/env node
 const command = process.argv[2]
 const fail = error => { console.error(error.message); process.exitCode = 1 }
-if (['install', 'uninstall', 'doctor', 'setup'].includes(command)) {
+const HELP = `no-lazy keeps a coding agent working until every acceptance criterion has verified evidence.
+
+Track a task with a time limit (default 30m; units s, m, h, d):
+  /no-lazy [45m] <task>
+
+Install into every agent found on this machine:
+  no-lazy install                       then type /no-lazy <task> in a new session
+  no-lazy install --project             install into the current project instead
+  no-lazy doctor | uninstall            check or remove the installation
+
+Run an agent in a loop, outside any chat UI:
+  no-lazy codex 'Fix the parser' 'Tests pass'
+  no-lazy run 'Fix the parser' 'Tests pass' -- my-agent --flag
+  no-lazy run '[45m] Fix the parser' 'Tests pass' -- my-agent   (keep [45m] inside the quotes for zsh)
+  no-lazy status | off
+
+/nolazy is the same command. Full guide: ${require('node:path').join(__dirname, '..', 'README.md')}`
+if (['--version', '-v', 'version'].includes(command)) {
+  console.log(require('../package.json').version)
+} else if (!command || ['--help', '-h', 'help'].includes(command)) {
+  console.log(HELP)
+} else if (['install', 'uninstall', 'doctor', 'setup'].includes(command)) {
   import('./install.mjs').then(module => module.main(command, process.argv.slice(3))).catch(fail)
 } else {
   const adapter = ['t3', 't3-hook'].includes(command) ? '../t3/adapter.mjs' : './run.mjs'

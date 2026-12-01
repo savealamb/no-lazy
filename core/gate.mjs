@@ -7,8 +7,11 @@ import { pathToFileURL } from 'node:url'
 // Per-session state lives in one user directory, so a hook and the agent's shell agree on the
 // file no matter which directory either one runs in.
 export function stateDir() {
-  return process.env.NO_LAZY_STATE_DIR ||
-    path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'no-lazy')
+  if (process.env.NO_LAZY_STATE_DIR) return process.env.NO_LAZY_STATE_DIR
+  if (process.env.XDG_STATE_HOME) return path.join(process.env.XDG_STATE_HOME, 'no-lazy')
+  // Windows keeps per-user application state under LOCALAPPDATA.
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) return path.join(process.env.LOCALAPPDATA, 'no-lazy')
+  return path.join(os.homedir(), '.local', 'state', 'no-lazy')
 }
 export function sessionState(client, id) {
   return path.join(stateDir(), client + '-' + encodeURIComponent(id) + '.json')
@@ -44,6 +47,20 @@ function save(file, state) {
     fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
     fs.renameSync(temp, file)
   } finally { fs.rmSync(temp, { force: true }) }
+}
+// A bracketed limit at the start of a task sets that task's time: [60m], [90 s], [2h], [1d].
+// The unit is required, so a checklist prefix such as "[1] fix it" stays part of the task.
+// It is read from the task text, so every entry point (Claude, Codex, OpenCode, the CLI) accepts it.
+const LIMIT_TOKEN = /^\[\s*(\d+)\s*([smhd])\s*\]\s*/i
+const UNIT_SECONDS = { s: 1, m: 60, h: 3600, d: 86400 }
+const MAX_SECONDS = 2147483 // the longest timer Node can run, about 24.8 days
+export function takeTime(task) {
+  const match = LIMIT_TOKEN.exec(task)
+  if (!match) return { task, seconds: null }
+  const seconds = Number(match[1]) * UNIT_SECONDS[match[2].toLowerCase()]
+  if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > MAX_SECONDS)
+    throw Error('The time limit must be between 1 second and 24 days, for example [60m], [90s], [2h] or [1d]')
+  return { task: task.slice(match[0].length), seconds }
 }
 function limit(key, fallback) {
   const value = Number(process.env[key] ?? fallback)
@@ -92,12 +109,14 @@ function main(file, command, task, criteria, reply, expectedRun, event) {
     return { decision: 'allow', active: false, reason: 'Task was replaced' }
   switch (command) {
     case 'status': return state
-    case 'start':
-      if (!task?.trim() || criteria.some(item => !item.trim())) throw Error('Provide a task and nonempty criteria')
-      state = { version: 1, runId: randomUUID(), active: true, task, criteria: criteria.length ? criteria : [task], attempts: 0,
-        startedAt: Date.now(), maxIterations: limit('NO_LAZY_MAX_ITERATIONS', 8), maxSeconds: limit('NO_LAZY_MAX_SECONDS', 1800),
-        lastReason: '', outcome: 'running' }
+    case 'start': {
+      const timed = takeTime(task ?? '')
+      if (!timed.task.trim() || criteria.some(item => !item.trim())) throw Error('Provide a task and nonempty criteria')
+      state = { version: 1, runId: randomUUID(), active: true, task: timed.task, criteria: criteria.length ? criteria : [timed.task], attempts: 0,
+        startedAt: Date.now(), maxIterations: limit('NO_LAZY_MAX_ITERATIONS', 8),
+        maxSeconds: timed.seconds ?? limit('NO_LAZY_MAX_SECONDS', 1800), lastReason: '', outcome: 'running' }
       break
+    }
     case 'abort':
       if (!state.active) return state
       state.active = false; state.outcome = 'agent-error'; break

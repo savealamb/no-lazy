@@ -24,7 +24,7 @@ node "${CLAUDE_SKILL_DIR}/core/gate.mjs" --session "${CLAUDE_SESSION_ID}" SUBCOM
 
 - Empty argument or `status`: run `status`. Start your reply with NO_LAZY_STATUS on its own line, then summarize the state.
 - `off`: run `off` and confirm that tracking stopped.
-- Anything else is a task. Run `start`, then the whole task as one single-quoted argument (write any `'` inside it as `'\''`), then one to five short acceptance criteria as separate quoted arguments. Each criterion must be something you can check yourself. Then do the task.
+- Anything else is a task. Run `start`, then the whole task as one single-quoted argument (write any `'` inside it as `'\''`), then one to five short acceptance criteria as separate quoted arguments. Each criterion must be something you can check yourself. If the argument starts with a bracketed time such as `[45m]`, keep it at the start of the task argument; the gate reads it as the time limit. Then do the task.
 
 While the task is tracked, a stop hook reads your final reply. Finish only when every criterion is done, and end with one line per criterion:
 
