@@ -1,5 +1,7 @@
 # no-lazy
 
+[![test](https://github.com/savealamb/no-lazy/actions/workflows/test.yml/badge.svg)](https://github.com/savealamb/no-lazy/actions/workflows/test.yml)
+
 Keep a coding agent working when its final reply is only a progress update. Type `/no-lazy <task>` (or `/nolazy <task>`). From then on, a stop gate reads each final reply. The gate sends the agent back with whatever is missing, and lets the turn end only in these cases:
 
 - every acceptance criterion has a `VERIFIED` line
@@ -8,29 +10,31 @@ Keep a coding agent working when its final reply is only a progress update. Type
 
 Works with Claude Code, Codex (including T3 Code threads) and OpenCode.
 
-[Watch the video](docs/showcase.mp4) or try the [interactive showcase](docs/index.html): open it in a browser. Click the stage for sound. Add `?theme=ice`, `violet`, `paper` or `cycle` for other colors.
+[![The no-lazy showcase: the agent's reply is accepted once the tests are verified](docs/showcase.png)](https://savealamb.github.io/no-lazy/showcase.mp4)
+
+[Watch the 15-second video](https://savealamb.github.io/no-lazy/showcase.mp4) or open the [interactive showcase](https://savealamb.github.io/no-lazy/). Click the stage for sound. Add `?theme=ice`, `violet`, `paper` or `cycle` for other colors.
 
 ## Install
 
-Install Node.js 22 or newer, download the [release tarball](downloads/no-lazy-0.2.0.tgz), and run one line in its folder.
+Install Node.js 22 or newer, then run one line.
 
 **Linux or macOS shell**
 
 ```sh
-npm install --global ./no-lazy-0.2.0.tgz && no-lazy install
+npm install --global https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz && no-lazy install
 ```
 
 **Windows PowerShell or Command Prompt**
 
 ```powershell
-cmd.exe /d /c "npm.cmd install --global .\no-lazy-0.2.0.tgz && no-lazy.cmd install"
+cmd.exe /d /c "npm.cmd install --global https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz && no-lazy.cmd install"
 ```
 
 The Windows command works in Windows PowerShell 5.1 and PowerShell 7, uses npm's native command shims, and configures agents only after the package installs successfully. Keep the npm global executable directory on PATH. Run `no-lazy.cmd doctor` in a new terminal to check the installation.
 
 `no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again changes nothing unless a file is out of date.
 
-Tested on Linux with bash, zsh and mksh. The Windows CI job checks a packed install and both npm command shims on a native runner. A native result is required before claiming Windows support. The helper scripts (`claude-code/install`, `opencode/install`, `codex/no-lazy`) and the shell test suites need a POSIX `sh`. `no-lazy --help` lists every command, and `no-lazy --version` prints the version.
+Tested on Linux with bash, zsh and mksh. CI also installs the packed tarball on a native Windows runner and checks both npm command shims there. The helper scripts (`claude-code/install`, `opencode/install`, `codex/no-lazy`) and the shell test suites need a POSIX `sh`. `no-lazy --help` lists every command, and `no-lazy --version` prints the version.
 
 | Agent | What gets installed |
 | --- | --- |
@@ -118,6 +122,7 @@ The plugin's Stop hook is always loaded. Commands are `/no-lazy:no-lazy` and `/n
 ```sh
 npm test                                    # gate unit tests, CLI, state recovery, T3 hooks, install/uninstall
 OPENCODE_MODEL=provider/model tests/live.sh # real Claude, OpenCode and Codex runs
+node tools/record-showcase.mjs              # re-render docs/showcase.mp4 at 60 fps (needs chrome-headless-shell and ffmpeg)
 ```
 
 `tests/install.sh` installs into a throwaway home. It checks migration, idempotency, `doctor`, the skill's own Stop hook, project portability and a clean uninstall. The [live verification record](docs/VERIFICATION.md) and the [acceptance matrix](tests/e2e/results/README.md) link real transcripts from all four entry points. OpenCode can finish a continuation in its server after `opencode run` returns. Use the saved session for the complete transcript.
