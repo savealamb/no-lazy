@@ -98,7 +98,7 @@ function plan(scope, project) {
         [path.join(at.agentSkills, 'no-lazy', 'SKILL.md'), codexSkill(false)],
         [path.join(at.agentSkills, 'nolazy', 'SKILL.md'), codexSkill(true)],
       ],
-      block: [path.join(at.codexHome, 'AGENTS.md'), source('t3/instructions.md').trim()],
+      block: [path.join(at.codexHome, 'AGENTS.md'), toLf(source('t3/instructions.md')).trim()],
       hooks: scope === 'project' ? path.join(project, '.codex', 'hooks.json') : null,
       legacy: [],
     },
