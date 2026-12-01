@@ -8,18 +8,29 @@ Keep a coding agent working when its final reply is only a progress update. Type
 
 Works with Claude Code, Codex (including T3 Code threads) and OpenCode.
 
-[Showcase](docs/index.html): open it in a browser. Click the stage for sound. Add `?theme=ice`, `violet`, `paper` or `cycle` for other colors.
+[Watch the video](docs/showcase.mp4) or try the [interactive showcase](docs/index.html): open it in a browser. Click the stage for sound. Add `?theme=ice`, `violet`, `paper` or `cycle` for other colors.
 
 ## Install
 
-Requires Node.js 22 or newer. Once the package is published, install it from npm.
+Install Node.js 22 or newer, download the [release tarball](downloads/no-lazy-0.2.0.tgz), and run one line in its folder.
+
+**Linux or macOS shell**
 
 ```sh
-npm install --global no-lazy
-no-lazy install
+npm install --global ./no-lazy-0.2.0.tgz && no-lazy install
 ```
 
+**Windows PowerShell or Command Prompt**
+
+```powershell
+cmd.exe /d /c "npm.cmd install --global .\no-lazy-0.2.0.tgz && no-lazy.cmd install"
+```
+
+The Windows command works in Windows PowerShell 5.1 and PowerShell 7, uses npm's native command shims, and configures agents only after the package installs successfully. Keep the npm global executable directory on PATH. Run `no-lazy.cmd doctor` in a new terminal to check the installation.
+
 `no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again changes nothing unless a file is out of date.
+
+Tested on Linux with bash, zsh and mksh. The Windows CI job checks a packed install and both npm command shims on a native runner. A native result is required before claiming Windows support. The helper scripts (`claude-code/install`, `opencode/install`, `codex/no-lazy`) and the shell test suites need a POSIX `sh`. `no-lazy --help` lists every command, and `no-lazy --version` prints the version.
 
 | Agent | What gets installed |
 | --- | --- |
@@ -48,6 +59,7 @@ Add `--project` to `install`, `doctor` or `uninstall` to work in the current dir
 ## Use
 
 ```text
+/no-lazy [45m] Fix the parser and run its regression tests
 /no-lazy Fix the parser and run its regression tests
 /no-lazy status
 /no-lazy off
@@ -67,7 +79,7 @@ For each numbered criterion the agent writes a line such as `VERIFIED 1: node --
 
 The gate stops sending the agent back in these cases:
 
-- after 8 attempts or 1,800 seconds (set `NO_LAZY_MAX_ITERATIONS` and `NO_LAZY_MAX_SECONDS` before starting)
+- after 8 attempts or the task's time limit. The default is 30 minutes. Set it per task with a bracket at the start of the command: `[45m]`, `[2h]`, `[90s]` or `[1d]`. Units can be upper or lower case. Quote the command in a terminal, because an unquoted `[...]` is a shell pattern. Or set `NO_LAZY_MAX_ITERATIONS` and `NO_LAZY_MAX_SECONDS` before starting.
 - when the same block reason comes back twice without new evidence (outcome `repeat`)
 - when you run `off`
 

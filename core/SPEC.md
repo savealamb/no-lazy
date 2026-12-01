@@ -30,7 +30,7 @@ State contains these fields:
 - `lastReason`, `outcome`
 - `lastReply` (the SHA-256 of the last reply), `lastStopAt`, and `lastEvent`
 
-Writes are atomic: a temp file, then a rename, with mode 0600. Set the limits with `NO_LAZY_MAX_ITERATIONS` (default 8) and `NO_LAZY_MAX_SECONDS` (default 1800) at start. Provider cost limits are external.
+Writes are atomic: a temp file, then a rename, with mode 0600. Set the limits with `NO_LAZY_MAX_ITERATIONS` (default 8) and `NO_LAZY_MAX_SECONDS` (default 1800) at start. A leading bracketed limit such as `[45m]` (units `s`, `m`, `h` or `d`; a unit is required) in the task text sets that task's `maxSeconds` and takes precedence over `NO_LAZY_MAX_SECONDS`; the bracket is removed from `task`. Provider cost limits are external.
 
 ## Evidence
 

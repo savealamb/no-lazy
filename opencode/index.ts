@@ -15,8 +15,11 @@ export default Plugin.define({
     const projectGate = path.join(cwd, '.opencode/plugins/no-lazy/gate.mjs')
     if (existsSync(projectGate) && realpathSync(projectGate) !== realpathSync(gatePath)) return
     // Same per-user directory as core/gate.mjs, so state never depends on a project folder.
+    // Same rules as stateDir() in core/gate.mjs: the environment picks the folder, Windows falls back to LOCALAPPDATA.
     const stateDir = process.env.NO_LAZY_STATE_DIR ||
-      path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'no-lazy')
+      (process.env.XDG_STATE_HOME ? path.join(process.env.XDG_STATE_HOME, 'no-lazy')
+        : process.platform === 'win32' && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'no-lazy')
+        : path.join(os.homedir(), '.local', 'state', 'no-lazy'))
     function statePath(id: string) {
       return path.join(stateDir, 'opencode-' + encodeURIComponent(id) + '.json')
     }

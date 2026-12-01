@@ -79,7 +79,7 @@ function plan(scope, project) {
   const skill = path.join(at.claudeSkills, 'no-lazy')
   // Claude doesn't substitute variables in hook commands, so a user skill names its script
   // directly. A project skill uses the hook environment, so the checkout stays portable.
-  const hook = scope === 'user' ? 'node ' + doubleQuote(path.join(skill, 'hooks', 'stop.mjs'))
+  const hook = scope === 'user' ? 'node ' + doubleQuote(path.join(skill, 'hooks', 'stop.mjs').split(path.sep).join('/'))
     : 'node "$CLAUDE_PROJECT_DIR/.claude/skills/no-lazy/hooks/stop.mjs"'
   return {
     claude: {
@@ -108,6 +108,8 @@ function plan(scope, project) {
       legacy: [],
     },
     detect: at.detect,
+    // Agent config folders that a user install never removes when they become empty.
+    roots: scope === 'user' ? [at.claudeHome, at.codexHome, path.dirname(path.dirname(at.plugin))] : [],
   }
 }
 
@@ -262,14 +264,15 @@ function installAgent(item) {
   return changes
 }
 // In a project, also remove folders such as .claude/skills that removing no-lazy left empty.
-function pruneUp(directory, stop) {
-  for (; directory.startsWith(stop + path.sep); directory = path.dirname(directory)) {
+function pruneUp(directory, stop, roots = []) {
+  // roots are agent config folders (and home) that stay even when they are empty.
+  for (; directory.startsWith(stop + path.sep) && !roots.includes(directory); directory = path.dirname(directory)) {
     if (!fs.existsSync(directory)) continue
     if (!isDirectory(directory) || fs.readdirSync(directory).length) break
     fs.rmdirSync(directory)
   }
 }
-function uninstallAgent(item, project, skipped) {
+function uninstallAgent(item, project, skipped, roots) {
   const changes = [], touched = []
   const kept = item.owns.filter(owned => skipped.includes(owned)).map(owned => owned.dir + path.sep)
   for (const [file] of item.files) {
@@ -277,10 +280,11 @@ function uninstallAgent(item, project, skipped) {
     fs.rmSync(file); changes.push(pretty(file)); touched.push(path.dirname(file))
   }
   for (const owned of item.owns) if (!skipped.includes(owned)) prune(owned.dir)
-  if (item.block && removeBlock(item.block[0])) changes.push(pretty(item.block[0]))
+  if (item.block && removeBlock(item.block[0])) { changes.push(pretty(item.block[0])); touched.push(path.dirname(item.block[0])) }
   if (item.hooks && editHooks(item.hooks, false)) { changes.push(pretty(item.hooks)); touched.push(path.dirname(item.hooks)) }
   migrate(item, changes, touched)
-  if (project) for (const directory of touched) pruneUp(directory, project)
+  // Folders that install created and uninstall emptied (such as ~/.agents/skills) go too.
+  for (const directory of touched) pruneUp(directory, project || os.homedir(), roots)
   return changes
 }
 function checkAgent(item) {
@@ -296,7 +300,11 @@ function checkAgent(item) {
   return problems
 }
 function onPath(name) {
-  return (process.env.PATH || '').split(path.delimiter).some(directory => directory && fs.existsSync(path.join(directory, name)))
+  // Windows finds a command through PATHEXT, so npm's no-lazy.cmd shim counts as no-lazy.
+  const extensions = process.platform === 'win32'
+    ? ['', ...(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)] : ['']
+  return (process.env.PATH || '').split(path.delimiter).some(directory => directory &&
+    extensions.some(extension => fs.existsSync(path.join(directory, name + extension))))
 }
 
 const USAGE = `Usage:
@@ -323,6 +331,8 @@ export function main(command, args) {
   const listed = args.includes('--agents') ? (args[args.indexOf('--agents') + 1] || '').split(',').filter(Boolean) : null
   if (listed?.some(name => !AGENTS.includes(name)) || listed?.length === 0) throw Error('--agents takes a comma-separated list of: ' + AGENTS.join(', '))
   // Uninstall covers every agent. Otherwise use the agents named, or the ones present on this machine.
+  // Uninstall always covers every agent, so a --agents list there would be silently ignored. Refuse it instead.
+  if (command === 'uninstall' && listed) throw Error('uninstall removes every agent. Drop --agents, or use install --agents to set up only some.')
   const chosen = command === 'uninstall' ? AGENTS : listed ?? AGENTS.filter(name => all.detect[name].some(fs.existsSync) || onPath(name))
   if (!chosen.length) throw Error('Found no Claude Code, Codex or OpenCode setup. Name one with --agents.')
 
@@ -343,7 +353,7 @@ export function main(command, args) {
       for (const change of changes) console.log('  ' + change)
     } else if (command === 'uninstall') {
       const skipped = item.owns.filter(foreign)
-      const changes = uninstallAgent(item, scope === 'project' && process.cwd(), skipped)
+      const changes = uninstallAgent(item, scope === 'project' && process.cwd(), skipped, all.roots)
       if (changes.length) { console.log(`${NAMES[name]}: removed`); for (const change of changes) console.log('  ' + change) }
       for (const problem of foreignOf[name]) console.log(`${NAMES[name]}: left alone, ${problem}`)
     } else {

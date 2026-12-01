@@ -41,7 +41,7 @@ function runAgent(cmd, prompt, remaining) {
 }
 const [mode, task, ...args] = process.argv.slice(2)
 if (['off', 'status', 'start'].includes(mode)) {
-  console.log(gate(process.argv.slice(2)))
+  console.log(JSON.stringify(gate(process.argv.slice(2))))
 } else {
   if (!task || !['run', 'codex'].includes(mode))
     throw Error('Usage: no-lazy install | uninstall | doctor | codex TASK [CRITERION ...] | run TASK [CRITERION ...] -- COMMAND [ARG ...] | start TASK [CRITERION ...] | off | status')
