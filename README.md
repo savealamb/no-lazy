@@ -12,21 +12,23 @@ Works with Claude Code, Codex (including T3 Code threads) and OpenCode.
 
 ## Install
 
-Install Node.js 22 or newer, then run one line.
+Use Node.js 22 or newer and Git with read access to this repository. Both commands install the tagged v0.2.0 release.
 
 **Linux or macOS shell**
 
 ```sh
-npm install --global https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz && no-lazy install
+npm install --global git+https://github.com/savealamb/no-lazy.git#v0.2.0 && no-lazy install
 ```
 
 **Windows PowerShell or Command Prompt**
 
 ```powershell
-cmd.exe /d /c "npm.cmd install --global https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz && no-lazy.cmd install"
+cmd.exe /d /c "npm.cmd install --global git+https://github.com/savealamb/no-lazy.git#v0.2.0 && no-lazy.cmd install"
 ```
 
 The Windows command works in Windows PowerShell 5.1 and PowerShell 7, uses npm's native command shims, and configures agents only after the package installs successfully. Keep the npm global executable directory on PATH. Run `no-lazy.cmd doctor` in a new terminal to check the installation.
+
+If you prefer to install without Git, sign in to GitHub and download [the v0.2.0 package](https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz). Run the command above from the download folder, replacing the Git URL with `./no-lazy-0.2.0.tgz`.
 
 `no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again changes nothing unless a file is out of date.
 
