@@ -14,7 +14,8 @@ mkdir -p "$HOME/.claude/commands" "$HOME/.codex" "$XDG_CONFIG_HOME/opencode"
 # A previous install: a personal Claude command and unmarked Codex instructions after the user's notes.
 printf 'My own notes\n' > "$HOME/.codex/AGENTS.md"
 node -e 'import(process.argv[1]).then(m => process.stdout.write("\n\n" + m.LEGACY_INSTRUCTIONS + "\n"))' "$root/cli/install.mjs" >> "$HOME/.codex/AGENTS.md"
-printf -- '---\ndescription: old\n---\nnode core/gate.mjs status, then NO_LAZY_STATUS\n' > "$HOME/.claude/commands/no-lazy.md"
+"$root/claude-code/install" "$dir/old-bundle" > /dev/null
+"$root/claude-code/install-command" "$dir/old-bundle" "$HOME"
 printf 'keep me\n' > "$HOME/.claude/commands/other.md"
 
 no-lazy install > "$dir/first"
@@ -39,7 +40,10 @@ diff -r "$dir/snapshot" "$HOME"
 no-lazy doctor > /dev/null
 echo edited >> "$HOME/.agents/skills/no-lazy/SKILL.md"
 if no-lazy doctor > "$dir/doctor"; then exit 1; fi
-grep -q 'out of date' "$dir/doctor"
+grep -q 'unchanged no-lazy marker' "$dir/doctor"
+if no-lazy install 2> "$dir/error"; then exit 1; fi
+grep -q edited "$HOME/.agents/skills/no-lazy/SKILL.md"
+cp "$dir/snapshot/.agents/skills/no-lazy/SKILL.md" "$HOME/.agents/skills/no-lazy/SKILL.md"
 no-lazy install > /dev/null
 
 # Run the skill's hook command exactly as Claude would, from an unrelated directory.
@@ -158,3 +162,58 @@ printf 'someone else\n' > "$HOME/.claude/skills/nolazy/SKILL.md"
 if no-lazy install --agents claude 2> /dev/null; then exit 1; fi
 no-lazy uninstall > /dev/null
 test "$(cat "$HOME/.claude/skills/nolazy/SKILL.md")" = 'someone else'
+
+# A helper in an unmarked folder belongs to the user, even if its name matches.
+mkdir "$dir/conflicts"
+cd "$dir/conflicts"
+mkdir -p .claude/skills/no-lazy/core .opencode/plugins/no-lazy
+echo keep > .claude/skills/no-lazy/core/gate.mjs
+echo keep > .opencode/plugins/no-lazy/gate.mjs
+if no-lazy install --project 2> "$dir/error"; then exit 1; fi
+if "$root/opencode/install" . 2> "$dir/error"; then exit 1; fi
+test ! -e AGENTS.md
+no-lazy uninstall --project > /dev/null
+grep -qx keep .claude/skills/no-lazy/core/gate.mjs
+grep -qx keep .opencode/plugins/no-lazy/gate.mjs
+
+# Reject malformed nested groups for every agent before the first write.
+mkdir -p "$dir/badhooks/.codex"
+cd "$dir/badhooks"
+for groups in '[{"hooks":{}}]' '[null]' '[{"hooks":[false]}]' '[{"hooks":[{"type":"command"}]}]'; do
+  printf '{"hooks":{"Stop":%s}}\n' "$groups" > .codex/hooks.json
+  cp .codex/hooks.json "$dir/original"
+  if no-lazy install --project 2> "$dir/error"; then exit 1; fi
+  grep -q 'hooks.json' "$dir/error"
+  test "$(find . -mindepth 1 | sort | tr '\n' ' ')" = './.codex ./.codex/hooks.json '
+  cmp .codex/hooks.json "$dir/original"
+done
+
+# Protect edited helpers, unrelated empty folders and nested symbolic links.
+mkdir "$dir/modified"
+cd "$dir/modified"
+no-lazy install --project > /dev/null
+mkdir .claude/skills/no-lazy/empty
+mv .claude/skills/no-lazy/core "$dir/linked"
+ln -s "$dir/linked" .claude/skills/no-lazy/core
+echo keep >> .opencode/plugins/no-lazy/gate.mjs
+if no-lazy install --project 2> "$dir/error"; then exit 1; fi
+no-lazy uninstall --project > /dev/null
+test -d .claude/skills/no-lazy/empty
+test -L .claude/skills/no-lazy/core
+cmp "$dir/linked/gate.mjs" "$root/core/gate.mjs"
+grep -qx keep .opencode/plugins/no-lazy/gate.mjs
+
+# A recognized legacy bundle never gives permission to delete its parent or extra files.
+bundle=$("$root/claude-code/install")
+echo keep > "$bundle/../notes"
+echo keep > "$bundle/hooks/notes"
+echo keep >> "$bundle/core/gate.mjs"
+echo 'NO_LAZY_STATUS and core/gate.mjs' > "$HOME/.claude/commands/no-lazy.md"
+if "$root/claude-code/install" 2> "$dir/error"; then exit 1; fi
+no-lazy uninstall > /dev/null
+test ! -e "$bundle/.claude-plugin/plugin.json"
+test ! -e "$bundle/hooks/stop.mjs"
+grep -qx keep "$bundle/../notes"
+grep -qx keep "$bundle/hooks/notes"
+grep -qx keep "$bundle/core/gate.mjs"
+grep -q NO_LAZY_STATUS "$HOME/.claude/commands/no-lazy.md"

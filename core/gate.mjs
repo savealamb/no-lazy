@@ -41,7 +41,11 @@ function load(file) {
   }
 }
 function save(file, state) {
-  fs.mkdirSync(path.dirname(file), { recursive: true })
+  // Keep status and counters, but discard the inputs and stop details on every terminal path.
+  if (!state.active) {
+    for (const key of ['task', 'criteria', 'lastReason', 'lastReply', 'lastEvent', 'lastStopAt']) delete state[key]
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
   const temp = file + '.' + randomUUID()
   try {
     fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
@@ -68,6 +72,18 @@ function limit(key, fallback) {
   if (!Number.isSafeInteger(value) || value < 1) throw Error(key + ' must be a positive integer')
   return value
 }
+// Apply these checks to the entire reply, including text inside VERIFIED lines.
+const unfinishedWork = /(?:^|\n)\s*(?:#{1,6}\s+)?next steps\b|\b(?:I|we)(?:['’]ll| will| plan to| intend to| still need to)\b|\b(?:shall I|should I|would you like me to|do you want me to)\b/i
+function validEvidence(detail, criterion) {
+  if (detail.split(/\s+/).length < 3 || /^<.*>$/.test(detail) || /\?\s*$/.test(detail)) return false
+  const check = detail.replace(/\b(?:0|zero|no)\s+(?:(?:tests?|checks?)\s+)?(?:pending|unverified|todo|failed|failures?|skipped|errors?)\b/gi, '')
+  if (/\b(?:pending|unverified|todo|not (?:yet )?(?:run|verified|tested|done|executed|passed)|still (?:need|missing)|next steps|skipped|will (?:be |run|test|check|verify)|going to)\b|^(?:will |to be |no evidence)/i.test(check)) return false
+  const failed = /\b(?:fail(?:s|ed|ures?)?|[1-9]\d* errors?|(?:returned|reported|threw) (?:an? )?error|did not pass|exit(?:ed)?(?: with)?(?: code| status)? [1-9]\d*)\b/i.test(check)
+  if (!failed) return true
+  // A negative test can legitimately observe a failure, but only for its own criterion.
+  if (/\b(?:no|not|zero|0|without|fix|prevent|avoid)\b.{0,30}\b(?:fail\w*|errors?)\b/i.test(criterion)) return false
+  return /\b(?:expect(?:ed|s)?|must|should|verify|confirm|ensure|assert|reproduce)\b.*\b(?:fail(?:s|ed|ure)?|reject(?:s|ed)?|errors?|nonzero|exit code [1-9]\d*)\b/i.test(criterion)
+}
 function inspect(state, reply) {
   const missing = []
   const evidence = new Map()
@@ -75,17 +91,19 @@ function inspect(state, reply) {
   const lines = reply.replace(/^[ \t]*(?:[-*] )?(?:\*\*)?(VERIFIED \d+|USER_BLOCKED(?: \d+)?)(?:\*\*)?:(?:\*\*)?/gmi, '$1:')
   for (const match of lines.matchAll(/^VERIFIED (\d+):[ \t]*(.+)$/gmi)) {
     const detail = match[2].trim()
-    const assertion = detail.replace(/\b(?:0|zero|no) (?:pending|unverified|todo)\b/gi, '')
-    if (detail.split(/\s+/).length >= 3 && !/^<.*>$/.test(detail) && !/\b(?:pending|unverified|todo|not (?:run|verified|tested|done)|still (?:need|missing))\b|^(?:will |to be |no evidence)/i.test(assertion))
-      evidence.set(Number(match[1]), detail)
+    const index = Number(match[1])
+    if (index < 1 || index > state.criteria.length) continue
+    const valid = validEvidence(detail, state.criteria[index - 1])
+    // Repeating a label must not hide an earlier contradictory result.
+    evidence.set(index, valid && evidence.get(index) !== false)
   }
   state.criteria.forEach((criterion, i) => {
-    if (!evidence.has(i + 1)) missing.push((i + 1) + '. ' + criterion)
+    if (!evidence.get(i + 1)) missing.push((i + 1) + '. ' + criterion)
   })
   const blocker = lines.match(/^USER_BLOCKED(?: \d+)?:[ \t]*(.+)$/mi)?.[1]
   if (blocker && /secret|private|password|credential|token|approval|permission|decision|choose|confirm|only you|only the user|please (?:provide|upload|attach|select)|which .+ should/i.test(blocker) && blocker.trim().split(/\s+/).length >= 5)
     return ['user-blocked', blocker]
-  const unfinished = lines.replace(/^VERIFIED .*$/gmi, '').match(/(?:^|\n)\s*(?:#{1,6}\s+)?next steps\b|\bI(?:['’]ll| will) (?:continue|finish|implement|run|complete)\b|(?:shall I|should I|would you like me to)\b/i)
+  const unfinished = unfinishedWork.test(lines)
   if (!blocker && !missing.length && !unfinished) return ['complete', 'Every criterion has reported evidence.']
   const reason = (missing.length ? 'Complete and verify: ' + missing.join('\n') : '') +
     (blocker ? '\nIdentify the specific input only the user can provide and why it is required.' : '') +
@@ -168,11 +186,13 @@ function abandoned(lock) {
 export function gate(args, reply = '', expectedRun = '', event = '') {
   const session = args[0] === '--session' ? args[1] : ''
   if (args[0] === '--session' && !session) throw Error('Provide a session id after --session')
-  const file = path.resolve(process.env.NO_LAZY_STATE || (session ? sessionState('claude', session) : path.join('.no-lazy', 'state.json')))
+  const file = path.resolve(process.env.NO_LAZY_STATE || (session
+    ? sessionState('claude', session)
+    : sessionState('cli', createHash('sha256').update(fs.realpathSync(process.cwd())).digest('hex'))))
   const [command, task, ...criteria] = args[0] === '--session' ? args.slice(2) : args
   if (command === 'status') return load(file)
   if (command === 'stop' && !fs.existsSync(file)) return { decision: 'allow', active: false, reason: 'Inactive' }
-  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
   // The lock is a directory holding the owner's pid, so a lock left by a killed gate can be told
   // apart from one in use.
   const lock = file + '.lock', owner = path.join(lock, 'owner'), me = process.pid + ':' + randomUUID()

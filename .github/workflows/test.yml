@@ -44,7 +44,7 @@ jobs:
           set "PATH=%NPM_CONFIG_PREFIX%;%PATH%"
           set "CODEX_HOME=%RUNNER_TEMP%\NoLazy Codex"
           mkdir "%CODEX_HOME%"
-          cmd.exe /d /c "npm.cmd install --global .\no-lazy-0.2.0.tgz && no-lazy.cmd install" || exit /b 1
+          cmd.exe /d /c "npm.cmd install --global .\no-lazy-0.2.1.tgz && no-lazy.cmd install" || exit /b 1
           call nolazy.cmd --version || exit /b 1
           call no-lazy.cmd doctor --agents codex || exit /b 1
           call no-lazy.cmd install --project --agents codex || exit /b 1

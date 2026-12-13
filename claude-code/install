@@ -2,7 +2,10 @@
 set -eu
 src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 dest=${1:-"${XDG_DATA_HOME:-$HOME/.local/share}/no-lazy/claude-code"}
-mkdir -p "$dest/core"
-cp -R "$src/.claude-plugin" "$src/hooks" "$src/commands" "$dest/"
-cp "$src/../core/gate.mjs" "$dest/core/"
+node --input-type=module - "$src/../cli/install.mjs" "$dest" <<'JS'
+import { pathToFileURL } from 'node:url'
+const { installBundle } = await import(pathToFileURL(process.argv[2]))
+try { installBundle(process.argv[3]) }
+catch (error) { console.error(error.message); process.exitCode = 1 }
+JS
 printf '%s\n' "$dest"

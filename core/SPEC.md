@@ -5,9 +5,9 @@ Adapters run Node's `core/gate.mjs`. Each call prints one JSON object. There is 
 ## State location
 
 - `--session ID` before the subcommand selects the per-session file `<state dir>/claude-<ID>.json`. An empty ID is an error.
-- The state dir is `NO_LAZY_STATE_DIR`, or `$XDG_STATE_HOME/no-lazy`, or `~/.local/state/no-lazy`. It is independent of the working directory, so a hook and the agent's shell resolve the same file.
+- The state dir is `NO_LAZY_STATE_DIR`, or `$XDG_STATE_HOME/no-lazy`, or `%LOCALAPPDATA%/no-lazy` on Windows, falling back to `~/.local/state/no-lazy`. It is independent of the working directory, so a hook and the agent's shell resolve the same file.
 - Other adapters use the same directory with their own prefix: `codex-<thread id>.json` for T3/Codex and `opencode-<session id>.json` for OpenCode. They pass the path through `NO_LAZY_STATE`.
-- `NO_LAZY_STATE` overrides everything. Without it or `--session`, the path is `.no-lazy/state.json` under the working directory (the CLI runner).
+- `NO_LAZY_STATE` overrides everything. Without it or `--session`, the CLI runner uses `<state dir>/cli-<SHA-256 of the real working directory path>.json`.
 - Session IDs are percent-encoded in file names.
 
 ## Commands
@@ -22,7 +22,7 @@ Adapters run Node's `core/gate.mjs`. Each call prints one JSON object. There is 
 
 ## State and limits
 
-State contains these fields:
+Active state contains these fields. The gate deletes `task`, `criteria`, `lastReason`, `lastReply`, `lastStopAt` and `lastEvent` when the task ends, including on `off`, abort and timeout.
 
 - `version`, `runId`, `active`, `task`
 - `criteria` (an array of strings)

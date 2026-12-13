@@ -194,3 +194,39 @@ test('a lock held by a live process is not taken over', t => {
   assert.match(busy.stderr, /State busy/)
   assert.equal(readFileSync(path.join(lock, 'owner'), 'utf8'), process.pid + ':x')
 })
+
+test('a VERIFIED label cannot turn promises, questions or failed checks into a pass', t => {
+  const run = fixture(t)
+  for (const detail of [
+    'I will run the tests.', "I'll run them tomorrow.", 'All 14 tests failed.',
+    'The tests were skipped.', '13 passed, 1 failed.', 'npm test exited with code 1.',
+    'All tests passed. Should I continue?', 'All tests passed.\nNext steps: run tests',
+    'All tests passed.\nVERIFIED 1: The tests were skipped.'
+  ]) {
+    run(['start', 'All tests pass'])
+    assert.equal(run(['stop'], 'VERIFIED 1: ' + detail).decision, 'block', detail)
+    assert.equal(run(['status']).outcome, 'continue')
+  }
+  run(['start', 'Verify the tests do not fail'])
+  assert.equal(run(['stop'], 'VERIFIED 1: 14 tests failed.').decision, 'block')
+  run(['start', 'Fix failing tests'])
+  run(['stop'], 'VERIFIED 1: 14 passed, 0 failed, 0 skipped, 0 pending.')
+  assert.equal(run(['status']).outcome, 'complete')
+  run(['start', 'Check both', 'Verify invalid input fails', 'All tests pass'])
+  const negative = 'VERIFIED 1: Invalid input failed as expected.'
+  assert.equal(run(['stop'], negative + '\nVERIFIED 2: All 14 tests failed.').decision, 'block')
+  run(['stop'], negative + '\nVERIFIED 2: All 14 tests passed.')
+  assert.equal(run(['status']).outcome, 'complete')
+})
+
+test('terminal state drops task, criteria and reply details', t => {
+  const run = fixture(t)
+  for (const command of ['off', 'abort', 'timeout', 'stop']) {
+    run(['start', 'private task', 'private criterion'])
+    run(['stop'], 'Next steps: verify')
+    run([command], 'USER_BLOCKED: Please provide your private decision before proceeding')
+    const state = run(['status'])
+    assert.equal(state.active, false)
+    assert.doesNotMatch(readFileSync(run.file, 'utf8'), /private|lastReason|lastReply|lastEvent/)
+  }
+})

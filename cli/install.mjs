@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -83,17 +83,17 @@ function plan(scope, project) {
     : 'node "$CLAUDE_PROJECT_DIR/.claude/skills/no-lazy/hooks/stop.mjs"'
   return {
     claude: {
-      owns: [skill, path.join(at.claudeSkills, 'nolazy')].map(dir => ({ dir, marker: 'SKILL.md', sign: 'core/gate.mjs' })),
+      owns: [skill, path.join(at.claudeSkills, 'nolazy')].map(dir => ({ dir, marker: 'SKILL.md' })),
       files: [
         [path.join(skill, 'SKILL.md'), claudeSkill(hook, false)],
         [path.join(skill, 'core', 'gate.mjs'), gate],
         [path.join(skill, 'hooks', 'stop.mjs'), source('claude-code/hooks/stop.mjs')],
         [path.join(at.claudeSkills, 'nolazy', 'SKILL.md'), claudeSkill(hook, true)],
       ],
-      legacy: [[path.join(at.claudeHome, 'commands', 'no-lazy.md'), text => text.includes('NO_LAZY_STATUS') && text.includes('core/gate.mjs')]],
+      legacy: [[path.join(at.claudeHome, 'commands', 'no-lazy.md'), legacyCommand]],
     },
     codex: {
-      owns: [path.join(at.agentSkills, 'no-lazy'), path.join(at.agentSkills, 'nolazy')].map(dir => ({ dir, marker: 'SKILL.md', sign: 'no-lazy t3' })),
+      owns: [path.join(at.agentSkills, 'no-lazy'), path.join(at.agentSkills, 'nolazy')].map(dir => ({ dir, marker: 'SKILL.md' })),
       files: [
         [path.join(at.agentSkills, 'no-lazy', 'SKILL.md'), codexSkill(false)],
         [path.join(at.agentSkills, 'nolazy', 'SKILL.md'), codexSkill(true)],
@@ -103,7 +103,7 @@ function plan(scope, project) {
       legacy: [],
     },
     opencode: {
-      owns: [{ dir: at.plugin, marker: 'index.ts', sign: "id: 'no-lazy'" }],
+      owns: [{ dir: at.plugin, marker: 'index.ts' }],
       files: [[path.join(at.plugin, 'index.ts'), source('opencode/index.ts')], [path.join(at.plugin, 'gate.mjs'), gate]],
       legacy: [],
     },
@@ -188,8 +188,12 @@ function readHooks(file) {
   let config
   try { config = JSON.parse(text) } catch {}
   const object = value => value && typeof value === 'object' && !Array.isArray(value)
-  if (!object(config) || (config.hooks !== undefined && (!object(config.hooks) || !Object.values(config.hooks).every(Array.isArray))))
-    throw Error(pretty(file) + ' is not a hooks file no-lazy can edit (it must be a JSON object). Fix it, then run this again.')
+  const handler = value => object(value) && typeof value.type === 'string' &&
+    (value.type !== 'command' || typeof value.command === 'string')
+  const group = value => object(value) && Array.isArray(value.hooks) && value.hooks.every(handler)
+  const groups = value => Array.isArray(value) && value.every(group)
+  if (!object(config) || (config.hooks !== undefined && (!object(config.hooks) || !Object.values(config.hooks).every(groups))))
+    throw Error(pretty(file) + ' is not a hooks file no-lazy can edit (expected arrays of hook groups and handlers). Fix it, then run this again.')
   return config
 }
 const ours = handler => handler?.type === 'command' && handler.command === HOOK
@@ -229,28 +233,77 @@ const hasHooks = file => ['UserPromptSubmit', 'Stop'].every(name => readHooks(fi
 
 /* ---------- operations ---------- */
 const isDirectory = directory => { try { return fs.lstatSync(directory).isDirectory() } catch { return false } }
-const isLink = file => { try { return fs.lstatSync(file).isSymbolicLink() } catch { return false } }
-// A folder no-lazy writes into is its own when it doesn't exist yet or its main file came from
-// no-lazy. A symbolic link, or another skill or plugin of the same name, is left alone.
-function foreign({ dir, marker, sign }) {
-  if (!fs.existsSync(dir) && !isLink(dir)) return null
-  if (!isDirectory(dir)) return pretty(dir) + ' is a symbolic link or a file, not a folder no-lazy made'
-  const text = read(path.join(dir, marker))
-  return text === null || text.includes(sign) ? null : pretty(dir) + ' holds a ' + marker + ' that no-lazy did not write'
+const hash = text => createHash('sha256').update(toLf(text)).digest('hex')
+// Recognize complete shipped files, never a phrase that might occur in someone's own code.
+const previous = {
+  'gate.mjs': 'fa2aacb140991525256a62686c2b2ea9dd203374fc12da55ddd5ae7dec3bd89a',
+  'plugin.json': 'c011686335ce509bb5de03dc3f1fe818b1955f72a936f8a72ab7453f4fc30f9b',
 }
-// Everything that would stop an install half way, checked before anything is written.
+function legacyCommand(text) {
+  // install-command substituted a shell-quoted absolute path in the distributed template.
+  const template = toLf(text).replace(/node '[^\n]+?\/core\/gate\.mjs' --session /, () => 'node "${CLAUDE_PLUGIN_ROOT}/core/gate.mjs" --session ')
+  return template === toLf(source('claude-code/commands/no-lazy.md')) ||
+    ['0624bfbb59e4ab9ca30a4373968698302e29b32f346d1ad5e2b617028e66ab78',
+     '15c99cf8b63019cba316832b90613761d98f3d86dd9f99e67bc4f26189683bdd'].includes(hash(template))
+}
+function stat(file) {
+  return fs.lstatSync(file, { throwIfNoEntry: false })
+}
+// Reject links and unexpected file types at every level below the managed directory.
+function conflict(dir, [file, expected]) {
+  let parent = dir
+  for (const segment of path.relative(dir, file).split(path.sep).slice(0, -1)) {
+    parent = path.join(parent, segment)
+    const entry = stat(parent)
+    if (entry && !entry.isDirectory()) return pretty(parent) + ' is not a regular directory'
+  }
+  const entry = stat(file)
+  if (!entry) return null
+  if (!entry.isFile()) return pretty(file) + ' is not a regular file'
+  const text = read(file)
+  return toLf(text) === toLf(expected) || hash(text) === previous[path.basename(file)]
+    ? null : pretty(file) + ' has local changes or belongs to another installation'
+}
 function preflight(item) {
   if (item.block) findBlock(toLf(read(item.block[0]) ?? ''), item.block[0])
   if (item.hooks) readHooks(item.hooks)
-  return item.owns.map(foreign).filter(Boolean)
+  const problems = [], keep = new Set()
+  for (const { dir, marker } of item.owns) {
+    const entry = stat(dir)
+    if (!entry || (entry.isDirectory() && !fs.readdirSync(dir).length)) continue
+    const files = item.files.filter(([file]) => file.startsWith(dir + path.sep))
+    const main = files.find(([file]) => file === path.join(dir, marker))
+    // Without a known main file, none of the directory's contents can be attributed to us.
+    if (!entry.isDirectory() || conflict(dir, main) || !stat(main[0])) {
+      problems.push(pretty(dir) + ' has no unchanged no-lazy marker or is a link')
+      for (const [file] of files) keep.add(file)
+      continue
+    }
+    for (const pair of files) {
+      const problem = conflict(dir, pair)
+      if (problem) { problems.push(problem); keep.add(pair[0]) }
+    }
+  }
+  return { problems, keep }
 }
-function prune(directory) {
-  if (!isDirectory(directory)) return
-  for (const entry of fs.readdirSync(directory)) prune(path.join(directory, entry))
-  if (!fs.readdirSync(directory).length) fs.rmdirSync(directory)
+function requireSafe(problems) {
+  if (problems.length) throw Error('Nothing was changed:\n  ' + problems.join('\n  ') + '\nMove the conflicting files aside, then retry.')
+}
+function bundlePlan(dir) {
+  const marker = path.join('.claude-plugin', 'plugin.json')
+  const files = [marker, 'hooks/hooks.json', 'hooks/stop.mjs', 'commands/no-lazy.md', 'commands/nolazy.md']
+    .map(file => [path.join(dir, file), source('claude-code/' + file)])
+  files.push([path.join(dir, 'core/gate.mjs'), source('core/gate.mjs')])
+  return { owns: [{ dir, marker }], files, legacy: [] }
+}
+export function installBundle(dest) {
+  const item = bundlePlan(path.resolve(dest))
+  requireSafe(preflight(item).problems)
+  installAgent(item)
 }
 function migrate(item, changes, touched = []) {
   for (const [file, isOurs] of item.legacy) {
+    if (!stat(file)?.isFile()) continue
     const text = read(file)
     if (text !== null && isOurs(text)) { fs.rmSync(file); changes.push('removed the previous version at ' + pretty(file)); touched.push(path.dirname(file)) }
   }
@@ -274,12 +327,10 @@ function pruneUp(directory, stop, roots = []) {
 }
 function uninstallAgent(item, project, skipped, roots) {
   const changes = [], touched = []
-  const kept = item.owns.filter(owned => skipped.includes(owned)).map(owned => owned.dir + path.sep)
   for (const [file] of item.files) {
-    if (kept.some(dir => file.startsWith(dir)) || read(file) === null) continue
+    if (skipped.has(file) || !stat(file)) continue
     fs.rmSync(file); changes.push(pretty(file)); touched.push(path.dirname(file))
   }
-  for (const owned of item.owns) if (!skipped.includes(owned)) prune(owned.dir)
   if (item.block && removeBlock(item.block[0])) { changes.push(pretty(item.block[0])); touched.push(path.dirname(item.block[0])) }
   if (item.hooks && editHooks(item.hooks, false)) { changes.push(pretty(item.hooks)); touched.push(path.dirname(item.hooks)) }
   migrate(item, changes, touched)
@@ -338,11 +389,8 @@ export function main(command, args) {
 
   // Check every agent before changing anything, so a problem never leaves a half-finished install.
   // A folder that isn't no-lazy's stops an install, and an uninstall leaves it in place.
-  const foreignOf = {}
-  if (command !== 'doctor') for (const name of chosen) foreignOf[name] = preflight(all[name])
-  const blocked = Object.values(foreignOf).flat()
-  if (command === 'install' && blocked.length)
-    throw Error('Nothing was changed:\n  ' + blocked.join('\n  ') + '\nMove it aside, then run no-lazy install again.')
+  const checks = Object.fromEntries(chosen.map(name => [name, preflight(all[name])]))
+  if (command === 'install') requireSafe(chosen.flatMap(name => checks[name].problems))
 
   let failed = false
   for (const name of chosen) {
@@ -352,12 +400,11 @@ export function main(command, args) {
       console.log(`${NAMES[name]}: ${changes.length ? 'installed' : 'already up to date'}`)
       for (const change of changes) console.log('  ' + change)
     } else if (command === 'uninstall') {
-      const skipped = item.owns.filter(foreign)
-      const changes = uninstallAgent(item, scope === 'project' && process.cwd(), skipped, all.roots)
+      const changes = uninstallAgent(item, scope === 'project' && process.cwd(), checks[name].keep, all.roots)
       if (changes.length) { console.log(`${NAMES[name]}: removed`); for (const change of changes) console.log('  ' + change) }
-      for (const problem of foreignOf[name]) console.log(`${NAMES[name]}: left alone, ${problem}`)
+      for (const problem of checks[name].problems) console.log(`${NAMES[name]}: left alone, ${problem}`)
     } else {
-      const problems = [...item.owns.map(foreign).filter(Boolean), ...checkAgent(item)]
+      const problems = checks[name].problems.length ? checks[name].problems : checkAgent(item)
       if (name === 'codex' && !onPath('no-lazy')) problems.push('the no-lazy command is not on PATH, and the Codex skill calls it')
       console.log(`${NAMES[name]}: ${problems.length ? 'needs attention' : 'ok'}`)
       for (const problem of problems) console.log('  ' + problem)
@@ -367,8 +414,11 @@ export function main(command, args) {
   if (command === 'uninstall' && scope === 'user') {
     // The Claude plugin bundle that earlier user installs created.
     const bundle = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'no-lazy')
-    if (read(path.join(bundle, 'claude-code', '.claude-plugin', 'plugin.json'))?.includes('"no-lazy"')) {
-      fs.rmSync(bundle, { recursive: true }); console.log('Removed ' + pretty(bundle))
+    if (isDirectory(bundle)) {
+      const item = bundlePlan(path.join(bundle, 'claude-code'))
+      const { keep, problems } = preflight(item)
+      for (const file of uninstallAgent(item, path.dirname(bundle), keep, [])) console.log('Removed ' + file)
+      for (const problem of problems) console.log('Claude bundle: left alone, ' + problem)
     }
   }
   if (command === 'install') console.log('\nType /no-lazy <task> (or /nolazy <task>) in a new session. Check the setup with: no-lazy doctor' + (scope === 'project' ? ' --project' : ''))

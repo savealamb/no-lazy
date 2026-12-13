@@ -12,25 +12,25 @@ Works with Claude Code, Codex (including T3 Code threads) and OpenCode.
 
 ## Install
 
-Use Node.js 22 or newer and Git with read access to this repository. Both commands install the tagged v0.2.0 release.
+Use Node.js 22 or newer and Git with read access to this repository. Both commands install the current version from `main`.
 
 **Linux or macOS shell**
 
 ```sh
-npm install --global git+https://github.com/savealamb/no-lazy.git#v0.2.0 && no-lazy install
+npm install --global git+https://github.com/savealamb/no-lazy.git#main && no-lazy install
 ```
 
 **Windows PowerShell or Command Prompt**
 
 ```powershell
-cmd.exe /d /c "npm.cmd install --global git+https://github.com/savealamb/no-lazy.git#v0.2.0 && no-lazy.cmd install"
+cmd.exe /d /c "npm.cmd install --global git+https://github.com/savealamb/no-lazy.git#main && no-lazy.cmd install"
 ```
 
 The Windows command works in Windows PowerShell 5.1 and PowerShell 7, uses npm's native command shims, and configures agents only after the package installs successfully. Keep the npm global executable directory on PATH. Run `no-lazy.cmd doctor` in a new terminal to check the installation.
 
-If you prefer to install without Git, sign in to GitHub and download [the v0.2.0 package](https://github.com/savealamb/no-lazy/releases/download/v0.2.0/no-lazy-0.2.0.tgz). Run the command above from the download folder, replacing the Git URL with `./no-lazy-0.2.0.tgz`.
+For an offline install, run `npm pack` in a current checkout. Copy the resulting tarball to the destination and replace the Git URL above with the local path, such as `./no-lazy-0.2.1.tgz`.
 
-`no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again changes nothing unless a file is out of date.
+`no-lazy install` sets up every agent it finds in your user profile, so `/no-lazy` and `/nolazy` work in every project and every thread. Start a new session afterwards. Running it again updates recognized older files. Install stops if a managed file has local edits or a nonempty skill or plugin folder lacks a recognized marker. Uninstall leaves those conflicts in place.
 
 Tested on Linux with bash, zsh and mksh. CI also installs the packed tarball on a native Windows runner and checks both npm command shims there. The helper scripts (`claude-code/install`, `opencode/install`, `codex/no-lazy`) and the shell test suites need a POSIX `sh`. `no-lazy --help` lists every command, and `no-lazy --version` prints the version.
 
@@ -77,7 +77,7 @@ How each agent is held to the task:
 
 ## What counts as done
 
-For each numbered criterion the agent writes a line such as `VERIFIED 1: node --test passed all 14 parser tests`. A real user dependency looks like `USER_BLOCKED: Please choose the production region so I can generate the deployment configuration`. The gate checks that evidence was reported and how it is worded. It cannot tell if a claim is true, so review the actual test output when that matters.
+For each numbered criterion the agent writes a line such as `VERIFIED 1: node --test passed all 14 parser tests`. A real user dependency looks like `USER_BLOCKED: Please choose the production region so I can generate the deployment configuration`. The gate checks for missing evidence, promises, skipped checks and reported failures. A criterion can explicitly require a failure, for example when testing invalid input. It cannot tell if a claim is true, so review the actual test output when that matters.
 
 The gate stops sending the agent back in these cases:
 
@@ -102,7 +102,9 @@ no-lazy status
 no-lazy off
 ```
 
-Each Codex attempt runs `codex exec` with its normal configuration. Pass Codex options after `--`. The continuation includes the task, the criteria, the previous reply and the missing items. The filesystem carries changes between attempts. Agent errors propagate, and a repeat or a limit exits with status 2. The runner keeps its state in `.no-lazy/state.json`. Set `NO_LAZY_STATE` to give each concurrent task its own file.
+Each Codex attempt runs `codex exec` with its normal configuration. Pass Codex options after `--`. The continuation includes the task, the criteria, the previous reply and the missing items. The filesystem carries changes between attempts. Agent errors propagate, and a repeat or a limit exits with status 2. The runner uses a file named `cli-<hash>.json` in the user state directory. The hash identifies the current directory. Run `status` and `off` from the directory where the task started. Set `NO_LAZY_STATE` to a separate private file for each concurrent task.
+
+Active state includes your task, criteria and retry details. When a run ends or you use `off`, the gate drops that text and keeps its outcome and counters. Interrupted tasks can stay active. Malformed state backups can still contain the original text. Versions through 0.2.0 used `.no-lazy/state.json` in the project. The new runner leaves old files alone. Check for them before committing, including in projects where Git already tracks them.
 
 ## Claude plugin (alternative)
 
@@ -122,4 +124,4 @@ npm test                                    # gate unit tests, CLI, state recove
 OPENCODE_MODEL=provider/model tests/live.sh # real Claude, OpenCode and Codex runs
 ```
 
-`tests/install.sh` installs into a throwaway home. It checks migration, idempotency, `doctor`, the skill's own Stop hook, project portability and a clean uninstall. The [live verification record](docs/VERIFICATION.md) and the [acceptance matrix](tests/e2e/results/README.md) link real transcripts from all four entry points. OpenCode can finish a continuation in its server after `opencode run` returns. Use the saved session for the complete transcript.
+`tests/install.sh` installs into a throwaway home. It checks migration, idempotency, `doctor`, the skill's own Stop hook, project portability and a clean uninstall. See the [live acceptance tests](tests/e2e/README.md) for client coverage and data handling.

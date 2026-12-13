@@ -30,28 +30,28 @@ hook() {
       turn_id: turn, hook_event_name: name, prompt: text, last_assistant_message: text }))
   ' "$@" | no-lazy t3-hook
 }
-hook UserPromptSubmit 'ordinary chat' t1
-hook Stop 'ordinary reply' t1
+hook UserPromptSubmit 'ordinary chat' t1 > /dev/null
+hook Stop 'ordinary reply' t1 > /dev/null
 test ! -e "$XDG_STATE_HOME/no-lazy"
-hook UserPromptSubmit '$no-lazy Check sum' t2
+hook UserPromptSubmit '$no-lazy Check sum' t2 > /dev/null
 test -f "$XDG_STATE_HOME/no-lazy/codex-thread-one.json"
 hook Stop 'Next steps: compute the sum' t2 | grep -q '"decision":"block"'
-hook UserPromptSubmit '[$no-lazy](.agents/skills/no-lazy/SKILL.md) status' t3
-hook Stop 'Status report' t3
+hook UserPromptSubmit '[$no-lazy](.agents/skills/no-lazy/SKILL.md) status' t3 > /dev/null
+hook Stop 'Status report' t3 > /dev/null
 no-lazy t3 status | node -e 'const s=JSON.parse(require("fs").readFileSync(0)); if(!s.active || s.attempts!==1) process.exit(1)'
 CODEX_THREAD_ID=other no-lazy t3 status | grep -q '"active":false'
-hook Stop 'VERIFIED 1: Observed 17 + 25 = 42' t4
+hook Stop 'VERIFIED 1: Observed 17 + 25 = 42' t4 > /dev/null
 no-lazy t3 status | grep -q '"outcome":"complete"'
-no-lazy t3 start 'Check file'
+no-lazy t3 start 'Check file' > /dev/null
 printf '%s\n' 'Next steps: read file' | no-lazy t3 stop | grep -q '"decision":"block"'
-hook UserPromptSubmit '/no-lazy off' t5
+hook UserPromptSubmit '/no-lazy off' t5 > /dev/null
 no-lazy t3 status | grep -q '"outcome":"off"'
 # The spelling without a hyphen works everywhere the hyphenated one does.
 hook UserPromptSubmit '/nolazy Check product' t6 | grep -q 'started tracking'
 no-lazy t3 status | grep -q '"task":"Check product"'
-hook UserPromptSubmit '[$nolazy](.agents/skills/nolazy/SKILL.md) off' t7
+hook UserPromptSubmit '[$nolazy](.agents/skills/nolazy/SKILL.md) off' t7 > /dev/null
 no-lazy t3 status | grep -q '"outcome":"off"'
-hook UserPromptSubmit '/nolazyish should not match' t8
+hook UserPromptSubmit '/nolazyish should not match' t8 > /dev/null
 no-lazy t3 status | grep -q '"outcome":"off"'
 no-lazy uninstall --project > /dev/null
 test ! -e .agents/skills/no-lazy && test ! -e .agents/skills/nolazy
